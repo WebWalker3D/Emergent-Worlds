@@ -1,5 +1,7 @@
 # Emergent Worlds
 
+[**Watch the original world live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Follow a resident](https://civ.kairo.icu/live/#resident/5)
+
 **Watch 100 people build a civilization, one decision at a time.** A grower can leave the orchard to finish a watermill. A neighbor can vote to share more of the harvest. A settler can choose a new name, move to another town or spend the rest of the season at home. Open any resident's page to follow what they knew, what they tried and what happened next.
 
 [**Download for Windows x64**](https://github.com/WebWalker3D/Emergent-Worlds/releases/latest/download/Emergent-Worlds-Windows-x64.zip) · [**Linux x64**](https://github.com/WebWalker3D/Emergent-Worlds/releases/latest/download/Emergent-Worlds-Linux-x64.zip) · [**Mac with Apple silicon**](https://github.com/WebWalker3D/Emergent-Worlds/releases/latest/download/Emergent-Worlds-macOS-arm64.zip)
@@ -97,6 +99,8 @@ Go selects Metal on Apple silicon or CUDA on compatible NVIDIA systems with abou
 - **Low memory or graphics trouble.** Stop Go and launch `./Go --cpu --parallel 1` from a terminal, or `.\Go.exe --cpu --parallel 1` in PowerShell. If downloads were interrupted, reopen Go to resume.
 
 ## Running from source
+
+The [public website](public/README.md) uses a separate read-only relay. It has no access to the owner controls or inference engine.
 
 Use Python 3.12 or newer. Source installs use the standard library. From the repository root, run the following commands with `python3`, or `py -3.12` on Windows.
 

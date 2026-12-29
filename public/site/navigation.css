@@ -1,0 +1,30 @@
+/* kairo-site:css:v1 */
+.ks-bar {
+  --ks-bg:#0b0f15; --ks-edge:#232c38; --ks-text:#f1f5f9; --ks-muted:#95a3b6;
+  --ks-accent:#51e2bc; --ks-accent-ink:#06221a;
+  display:block; position:sticky; top:0; z-index:1000;
+  background:var(--ks-bg); border-bottom:1px solid var(--ks-edge);
+  font:500 14px/1.4 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--ks-text); margin:0; padding:0; text-align:left; letter-spacing:0; text-transform:none;
+}
+.ks-bar,.ks-bar * { box-sizing:border-box }
+.ks-bar .ks-in { display:flex; align-items:center; gap:8px 28px; flex-wrap:wrap; min-height:56px; padding:0 clamp(16px,3vw,32px) }
+.ks-bar a { color:var(--ks-muted); text-decoration:none; border:0; background:none; margin:0; font:inherit }
+.ks-bar a:hover { color:var(--ks-text) }
+.ks-bar a:focus-visible { outline:2px solid var(--ks-accent); outline-offset:3px }
+.ks-bar .ks-brand { color:var(--ks-text); font-weight:700; font-size:16px; letter-spacing:.02em; display:inline-flex; align-items:center; gap:9px }
+.ks-bar .ks-brand svg { width:20px; height:20px; flex:none }
+.ks-bar .ks-links { display:flex; align-items:stretch; gap:4px; flex-wrap:wrap }
+.ks-bar .ks-links a { display:inline-flex; align-items:center; min-height:56px; padding:0 12px }
+.ks-bar .ks-links a[aria-current] { color:var(--ks-text); box-shadow:inset 0 -2px 0 var(--ks-accent) }
+.ks-bar .ks-end { margin-left:auto; display:flex; align-items:center; gap:16px }
+.ks-bar .ks-donate { color:var(--ks-accent-ink); background:var(--ks-accent); font-weight:600; padding:7px 16px; border-radius:6px }
+.ks-bar .ks-donate:hover { color:var(--ks-accent-ink); filter:brightness(1.08) }
+body:has(#map.full) .ks-bar { visibility:hidden }
+@media(max-width:760px) {
+  .ks-bar .ks-in { gap:0 12px; padding-block:6px }
+  .ks-bar .ks-links { order:3; width:100%; flex-wrap:nowrap; justify-content:space-between; gap:0; overflow-x:auto }
+  .ks-bar .ks-links a { min-height:44px; padding:0 clamp(2px,1vw,8px); font-size:clamp(12px,3.6vw,14px) }
+  .ks-bar .ks-links a:focus-visible { outline-offset:-2px }
+}
+@media print { .ks-bar { display:none } }

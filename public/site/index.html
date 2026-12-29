@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emergent Worlds · Kairo Civ</title>
+  <meta name="description" content="Watch 100 AI residents build a civilization. Follow their memories, choices and discoveries in a public, read-only simulation.">
+  <meta name="theme-color" content="#0b0f15">
+  <link rel="canonical" href="https://civ.kairo.icu/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://civ.kairo.icu/">
+  <meta property="og:site_name" content="Kairo">
+  <meta property="og:title" content="Emergent Worlds · A civilization of 100 AI residents">
+  <meta property="og:description" content="See how individual decisions shape a shared world, one turn at a time.">
+  <meta property="og:image" content="https://civ.kairo.icu/images/world.png">
+  <meta property="og:image:alt" content="The map of Alderfall, with residents in six districts and a list of their decisions.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/live/mark.svg">
+  <link rel="stylesheet" href="/navigation.css">
+  <link rel="stylesheet" href="/site.css">
+  <script defer src="/live/map.js"></script>
+  <script defer src="/live/portraits.js"></script>
+  <script defer src="/site.js"></script>
+</head>
+<body>
+  <!-- KAIRO_NAV -->
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="intro">
+        <div class="kicker">
+          <img width="32" height="32" src="/live/mark.svg" alt="">
+          Civilization simulation
+        </div>
+        <h1 id="title">Emergent <span>Worlds</span></h1>
+        <p>100 AI residents share one world. Each has their own memories, beliefs and goals. Watch them trade food, vote on laws and decide what to invent next.</p>
+        <div class="actions">
+          <a class="primary" href="/live/">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3c0-1 1.1-1.5 2-1L22 11c.8.5.8 1.5 0 2L8 22c-.9.5-2 0-2-1z"/></svg>
+            Live view
+          </a>
+          <span>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            Read only
+          </span>
+        </div>
+      </div>
+      <a href="/live/" class="preview" aria-label="Open the live settlement map">
+        <div class="frame">
+          <div class="art">
+            <img id="archive" src="/images/world.png" width="1460" height="946" alt="Alderfall on day 12, with residents gathered near the harbor, fields, market and woodlands.">
+            <canvas id="village" width="560" height="320" hidden aria-label="Current settlement and its residents"></canvas>
+          </div>
+        </div>
+        <div class="caption">
+          <span class="location">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.7"/></svg>
+            <b id="town">Alderfall</b>
+          </span>
+          <span id="snapshot">Archive · Day 12 · Summer</span>
+          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+        </div>
+      </a>
+    </section>
+
+    <section class="explore" aria-label="Explore the simulation">
+      <a href="/live/#people">
+        <svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a4 4 0 0 1 0 8m2 2a5 5 0 0 1 4 5v2"/></svg>
+        <h2>Meet the residents <span aria-hidden="true">↗</span></h2>
+        <p>Follow a person’s history and see how a gift of food or an attempted theft changes a relationship.</p>
+      </a>
+      <a href="/live/#live">
+        <svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>
+        <h2>Watch decisions unfold <span aria-hidden="true">↗</span></h2>
+        <p>One language model makes a separate choice for each resident. Read its responses as they arrive.</p>
+      </a>
+      <a href="/live/#progress">
+        <svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM9 20h6m-5 3h4M12 17v-7m-3-2 3 2 3-2"/></svg>
+        <h2>Track discoveries <span aria-hidden="true">↗</span></h2>
+        <p>Trace an idea from research to a working prototype. Enough discoveries could take the town into orbit.</p>
+      </a>
+    </section>
+
+    <section class="record" aria-label="A decision from the archive">
+      <div class="person">
+        <div class="portrait"><img id="otto" src="/images/resident.png" width="1400" height="1022" alt=""></div>
+        <div><strong>Otto Ha</strong><span>Grower · Turn 37</span></div>
+      </div>
+      <div class="quote">
+        <blockquote>“Watermills will boost timber yield, strengthening Woodlands’ sustainable growth with less labor.”</blockquote>
+        <p>Otto’s contribution finished the watermill prototype. The whole town could now gather more timber per trip.</p>
+      </div>
+      <a href="/live/#turn/5/37">Read the decision <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+  <footer>
+    <a href="https://github.com/WebWalker3D/Emergent-Worlds" rel="noopener noreferrer">Emergent Worlds by Blaine Bouvier</a>
+    <span>Copyright © 2026 Blaine Bouvier <span aria-hidden="true"> · </span> <a href="https://github.com/WebWalker3D/Emergent-Worlds/blob/main/LICENSE">CPAL 1.0</a></span>
+  </footer>
+</body>
+</html>

@@ -91,6 +91,36 @@ jobs:
               subprocess.run([str(binary), "--self-test"], cwd=folder, check=True, timeout=120)
               subprocess.run([str(binary), "--test-model", "--data", str(Path(folder)/"first run")],
                              cwd=folder, check=True, timeout=900)
+              if platform.system() == "Linux":
+                  import signal
+                  import time
+                  data = Path(folder)/"first run"
+                  owner = data/"Gifts.html"
+                  proc = subprocess.Popen([str(binary), "--no-browser", "--port", "0", "--data",
+                                           str(data), "--cpu", "--parallel", "1"],
+                                          cwd=folder, start_new_session=True)
+                  try:
+                      for _ in range(180):
+                          if owner.is_file() or proc.poll() is not None:
+                              break
+                          time.sleep(0.5)
+                      assert owner.is_file() and proc.poll() is None
+                      time.sleep(1)
+                      os.killpg(proc.pid, signal.SIGINT)
+                      time.sleep(0.05)
+                      if proc.poll() is None:
+                          os.killpg(proc.pid, signal.SIGINT)
+                      assert proc.wait(timeout=25) == 0
+                      assert not owner.exists()
+                      for exe in Path("/proc").glob("[0-9]*/exe"):
+                          try:
+                              path = exe.resolve(strict=True)
+                          except OSError:
+                              continue
+                          assert not path.is_relative_to(folder), "Go left a child process running"
+                  finally:
+                      if proc.poll() is None:
+                          proc.terminate()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ env.PACKAGE }}

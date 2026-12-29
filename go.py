@@ -105,6 +105,16 @@ def stop(proc):
             proc.wait()
 
 
+def child_process(*args, **kwargs):
+    # Only the launcher should receive console interrupts. A signal to the entire
+    # terminal can otherwise interrupt a worker twice while SQLite is settling.
+    if os.name == 'nt':
+        kwargs['creationflags'] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs['start_new_session'] = True
+    return subprocess.Popen(*args, **kwargs)
+
+
 def native_env(folder):
     env = os.environ.copy()
     # Let the external executable resolve its own libraries outside PyInstaller.
@@ -123,7 +133,7 @@ def start_engine(bundle, slots, port, key, logfile):
            '-t',str(threads),'-ngl','0' if backend=='cpu' else '99',
            '-fa','auto','--cache-ram','0','--no-webui']
     status(f'Loading Qwen3 on {backend.upper()} · Parallel requests: {slots}')
-    proc = subprocess.Popen(cmd, cwd=server.parent, env=native_env(server.parent),
+    proc = child_process(cmd, cwd=server.parent, env=native_env(server.parent),
                             stdout=logfile, stderr=subprocess.STDOUT)
     try:
         for _ in range(300):
@@ -171,7 +181,7 @@ def run(args, directory, http, savedir):
         env=dict(os.environ,EW_DB=str(archive.DB),EW_PARALLEL=str(slots),
                  EW_MODEL_PORT=str(port),EW_MODEL_KEY=key)
         status('Opening the saved world…')
-        worker=subprocess.Popen(command,env=env)
+        worker=child_process(command,env=env)
         started=time.monotonic()
         failures=[]
         while True:
@@ -226,9 +236,6 @@ def run(args, directory, http, savedir):
 
 
 def main():
-    if sys.argv[1:]==['--worker']:
-        simulate.main()
-        return
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cpu',action='store_true',help='use only the CPU')
     parser.add_argument('--parallel',type=int,choices=range(1,17),metavar='1..16')
@@ -296,8 +303,21 @@ def main():
 
 
 if __name__=='__main__':
+    if sys.argv[1:]==['--worker']:
+        # Terminate immediately on parent shutdown, even with a model call in
+        # flight. The next worker recovers the unfinished attempt from SQLite.
+        simulate.main()
+        sys.exit()
+    closing_now=False
     def shutdown(*_):
+        global closing_now
+        # The PyInstaller bootloader can forward the same console signal.
+        # Repeated interrupts must not abort the cleanup of either child.
+        if closing_now:
+            return
+        closing_now=True
         raise KeyboardInterrupt
+    signal.signal(signal.SIGINT,shutdown)
     signal.signal(signal.SIGTERM,shutdown)
     if hasattr(signal,'SIGHUP'):
         signal.signal(signal.SIGHUP,shutdown)

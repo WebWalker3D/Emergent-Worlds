@@ -44,7 +44,7 @@
     const hat = /Grower|Beekeeper/.test(role) && pick(4);
     const cap = /Fisher|Sailor|Miner/.test(role) && pick(3);
     const size = small ? 10 : 24, height = small ? 15 : 24;
-    const canvas = document.createElement('canvas');
+    const canvas = typeof document === 'undefined' ? new OffscreenCanvas(size, height) : document.createElement('canvas');
     canvas.width = size;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
@@ -172,10 +172,12 @@
         rect(white,5,8,4,2);rect(white,6,7,2,4);rect(gold,6,8,2,2);
       }
     }
+    // A worker can draw the sprite directly without encoding or decoding a PNG.
+    if (typeof document === 'undefined') return canvas;
     const url = canvas.toDataURL();
     cache.set(key,url);
     return url;
   }
-  window.portrait = person => render(person,false);
-  window.sprite = person => render(person,true);
+  globalThis.portrait = person => render(person,false);
+  globalThis.sprite = person => render(person,true);
 })();

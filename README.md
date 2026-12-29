@@ -1,6 +1,6 @@
 # Emergent Worlds
 
-[**Watch the original world live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Follow a resident](https://civ.kairo.icu/live/#resident/5)
+[**Watch the original world live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Meet all 100 residents](https://civ.kairo.icu/residents/) · [How the AI works](https://civ.kairo.icu/how-it-works/)
 
 **Watch 100 people build a civilization, one decision at a time.** A grower can leave the orchard to finish a watermill. A neighbor can vote to share more of the harvest. A settler can choose a new name, move to another town or spend the rest of the season at home. Open any resident's page to follow what they knew, what they tried and what happened next.
 
@@ -9,6 +9,8 @@
 [![The live town map of Alderfall on day 12, with 39 of 100 decisions in for turn 45](docs/screenshots/world.png)](docs/screenshots/world.png)
 
 *The original run of Alderfall, day 12. The screenshots on this page were captured while the simulation was running. Your copy starts at the founding and writes its own history.*
+
+Follow [Otto Ha’s first three seasons](https://civ.kairo.icu/residents/5/) and see [how one watermill changed two neighbors’ harvests](https://civ.kairo.icu/stories/watermills/). The [technology guide](https://civ.kairo.icu/technology/) traces the choices that could take the town into space.
 
 ## Open Go
 

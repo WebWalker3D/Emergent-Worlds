@@ -1,0 +1,51 @@
+/* Resident archive */
+.rp-directory, .rp-profile { overflow-wrap:anywhere; margin-block:28px 48px }
+.rp-directory nav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 28px }
+.rp-directory nav a { padding:7px 13px; border:1px solid var(--edge); border-radius:20px; color:#c1cddd; font-size:14px }
+.rp-directory nav span { margin-left:5px; color:var(--gold) }
+.rp-directory section { border-top:1px solid var(--edge); padding-top:26px; margin-bottom:28px; scroll-margin-top:80px }
+.rp-directory ul, .rp-profile ul, .rp-profile ol { padding:0; list-style:none; margin:0 }
+.rp-directory ul { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(245px,100%),1fr)); gap:12px; margin-top:16px }
+.rp-directory li a, .rp-neighbor { display:flex; gap:13px; align-items:center }
+.rp-directory li a { background:#131a23; border:1px solid var(--edge); padding:14px; border-radius:11px; height:100% }
+.rp-directory a:hover { background:#19252c; border-color:#597772; color:var(--mint) }
+.rp-directory img, .rp-neighbor img { flex:none; border-radius:7px; image-rendering:pixelated; box-shadow:0 0 0 1px #ffffff1a }
+.rp-directory li span { display:block; color:var(--muted); font-size:14px; margin-top:2px }
+.rp-profile a:not(.primary) { color:var(--mint); text-decoration:underline }
+.rp-profile a:not(.primary):hover { color:#fff6e4 }
+.rp-profile dl { display:flex; gap:18px 34px; flex-wrap:wrap; border-block:1px solid var(--edge); margin:0; padding-block:21px }
+.rp-profile dl div { flex:auto }
+.rp-profile dt, .rp-profile .rp-origin, .rp-profile .rp-revisions, .rp-profile section>p, .rp-bonds li div { color:var(--muted); font-size:14px }
+.rp-profile dd { margin:3px 0 0; font-size:17px; color:#fff6e4 }
+.rp-profile .rp-origin { margin:15px 0 24px }
+.rp-outlook, .rp-story { display:grid; gap:clamp(20px,3vw,42px) }
+.rp-outlook { grid-template-columns:1fr 1fr; margin-bottom:42px }
+.rp-outlook section, .rp-profile aside section { background:#121922; border:1px solid var(--edge); border-radius:14px; padding:clamp(18px,2.2vw,28px) }
+.rp-profile h2 { margin:0 0 10px }
+.rp-outlook blockquote { font-size:clamp(21px,2vw,25px); margin:16px 0 }
+.rp-revisions p { padding-top:12px; color:#d6deea }
+.rp-story { grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr); align-items:start }
+.rp-profile aside { display:grid; gap:20px }
+.rp-profile ol, .rp-profile ul { margin-top:16px }
+.rp-profile li { padding:17px 0; border-top:1px solid var(--edge) }
+.rp-profile li:last-child { padding-bottom:0 }
+.rp-profile h3 { display:flex; align-items:center; gap:14px; margin:0 0 11px; font-size:15px; font-weight:600 }
+.rp-profile h3 span { color:var(--gold); font-weight:500 }
+.rp-turns li p { color:#bbc8da; margin:10px 0 6px; line-height:1.65; font-size:15px }
+.rp-bonds li { display:grid; grid-template-columns:1fr auto; align-items:center; gap:5px }
+.rp-bonds li div { grid-column:1/-1; margin-left:53px; font-size:13px }
+.rp-bonds .rp-neighbor { color:#f4f3ed; font-weight:550 }
+.rp-bonds b { font-size:14px; font-weight:500; white-space:nowrap }
+.rp-high { color:var(--mint) }
+.rp-low { color:#ffb3a1 }
+.rp-totals li { display:flex; justify-content:space-between; gap:12px; padding:9px 0 }
+.rp-totals b { color:var(--gold) }
+@media(max-width:820px) {
+  .rp-directory section { scroll-margin-top:104px }
+  .rp-story, .rp-outlook { grid-template-columns:1fr }
+  .rp-profile dl { display:grid; grid-template-columns:repeat(3,1fr); gap:12px }
+  .rp-profile dl div:nth-child(2) { grid-column:span 2 }
+  .rp-profile dl div:nth-child(3) { grid-column:1/-1; grid-row:1 }
+  .rp-outlook { margin-bottom:28px }
+  .rp-turns { order:1 }
+}

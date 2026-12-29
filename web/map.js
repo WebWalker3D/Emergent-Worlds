@@ -1,10 +1,10 @@
 // A seeded pixel-art atlas. Locations remain fixed between observations.
 (() => {
   let cacheKey, drawScene;
-  window.drawVillage = (canvas, world = {}, townKey='Alderfall') => {
+  globalThis.drawVillage = (canvas, world = {}, townKey='Alderfall') => {
     const town=world.lands?.[townKey], level=town?.level??1;
     const biome=town?.biome||'River';
-    if(townKey==='Orbit') return window.drawOutpost(canvas,level);
+    if(townKey==='Orbit') return globalThis.drawOutpost(canvas,level);
     const season = (world.season || 'spring').toLowerCase();
     const era = Math.min(world.civ?.era??0, townKey==='Alderfall'?6:Math.max(0,level-1));
     const known=world.civ?.known;
@@ -19,7 +19,7 @@
   function paintSeason(season,era,known,biome,level) {
     const capital=biome==='River', tier=capital?6:level;
     const has=(tech,stage)=>tier>=stage&&(known ? Object.hasOwn(known,tech) : era>=stage);
-    const base = document.createElement('canvas');
+    const base = typeof document === 'undefined' ? new OffscreenCanvas(560, 320) : document.createElement('canvas');
     const lamps=[];
     const W = base.width = 560, H = base.height = 320;
     let ctx = base.getContext('2d', { alpha: false });

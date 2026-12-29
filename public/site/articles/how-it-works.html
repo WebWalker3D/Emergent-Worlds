@@ -1,0 +1,31 @@
+<section>
+  <h2>One conversation, two memories</h2>
+  <p>On turn 37, <a href="/live/#turn/7/37">Ellis Ellis invited Abel Okafor to eat together</a>. Ellis already rated their bond at 100, the highest possible score. Abel’s rating of Ellis rose from 78 to 81. The simulation tracks each side of a relationship separately.</p>
+  <p>Open <a href="/live/#turn/31/37">Abel’s record of that morning</a> and you’ll see a different concern at the top. Abel had chosen to work on a watermill. The invitation appears further down, under Interactions. It became part of both residents’ memories.</p>
+</section>
+
+<section>
+  <h2>How does one model play 100 residents?</h2>
+  <p>Emergent Worlds uses one language model, Qwen3-4B-Instruct-2507. Each of the <a href="/residents/">100 residents</a> gets a separate request every turn. The simulation supplies the same weather, food policy and public stores to everyone. It also gives each person a different starting point.</p>
+  <ul>
+    <li>A <strong>stateframe</strong> is a snapshot of one resident. It records their location, energy, supplies, relationships, belief and motivation at a particular turn.</li>
+    <li>A <strong>memory</strong> records an experience. It combines the action, the outcome, words exchanged with other people and the reason the resident gave for acting.</li>
+  </ul>
+  <p>The simulation usually includes the three most recent memories. It also rotates in an older experience, giving priority to social encounters. After 48 turns, it can reach further back for a fifth memory.</p>
+  <p>Look under “Recalled memories” in <a href="/live/#turn/31/38">Abel’s next prompt</a>. The invitation appears again. You can verify that the model received it. How much it influenced the choice to mine stone remains an open question.</p>
+</section>
+
+<section>
+  <h2>How a choice becomes an outcome</h2>
+  <p>Each day has four turns, from morning through night. On each turn the model picks an available action and gives a short explanation. It can also revise the resident’s belief or goal. Once all 100 choices are valid, the simulation draws an order using the turn number. A fast reply gives a resident no advantage in a race for the last supplies.</p>
+  <p>That order mattered to Abel. By the time the simulation reached Abel’s action, <a href="/stories/watermills/">Otto Ha had finished the mill</a>. Abel kept the materials and energy the work would have cost.</p>
+  <p>Try opening the <a href="/live/#log">decision log</a> and comparing “Direct effects” with “Net changes over the full turn.” The first shows what one action changed. The second includes other residents’ actions, meals and any overnight changes.</p>
+</section>
+
+<section id="food">
+  <h2>Why can people go hungry when the orchards are full?</h2>
+  <p>Fruit on a tree still takes work to collect. Each resident needs one ration per turn. They eat from their own supply first, then try the shared pantry. A missed meal costs up to 12 energy. Harvesting and fishing each require 15 energy to start.</p>
+  <p>On <a href="/live/#turn/32/103">turn 103, Nori Okafor</a> wanted to secure food through cooperation. Nori had zero energy. The available choices were to rest, vote or talk. Nori chose to talk. A conversation can change a relationship, but only an action that moves food can fill a pantry or feed a neighbor.</p>
+  <p>That was Nori’s 18th missed meal in a row. The record reads “No meal. Lost 0 energy.” Under the rules of that turn, energy stops at zero and hunger has no further health penalty. Rest would have restored 48 energy before the meal, enough to gather food on the next turn.</p>
+  <p>Even producing food didn’t guarantee a meal. On <a href="/live/#turn/49/102">turn 102, Lila Reed</a> put six rations in the shared pantry. Other residents ate first. By the time Lila’s turn to eat arrived, the pantry was empty.</p>
+</section>

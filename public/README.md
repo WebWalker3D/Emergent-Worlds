@@ -2,7 +2,15 @@
 
 [The public site](https://civ.kairo.icu/) shows the original Alderfall run. Visitors can inspect the simulation without installing the desktop app. The landing page fetches a snapshot on load. The [live observer](https://civ.kairo.icu/live/) receives an ongoing stream.
 
-The files here include the Kairo landing page, the shared navigation for both views, a static build script and a read-only relay. The [turn 37 story](https://civ.kairo.icu/live/#turn/5/37) and the archive screenshots refer to this specific world. When hosting another world, change those references and the branding before publishing.
+The files here include the Kairo landing page, shared navigation, a static archive and a read-only relay. A background worker draws the current settlement on supported browsers. Visitors with JavaScript or data loading disabled see the labeled day 12 map.
+
+## What belongs to this world
+
+The [resident archive](https://civ.kairo.icu/residents/) records the first 84 turns of the original world. Those three seasons contain 8,400 decisions. Each profile shows five selected decisions, changes in belief and motivation, relationships and a link to that resident’s ongoing history. The archive stays fixed as the simulation continues. A resident’s numeric address stays the same if their name changes.
+
+`founding.json` contains selected public facts and quotes. The builder renders them as HTML and keeps the source JSON out of the web root. The [model guide](https://civ.kairo.icu/how-it-works/), [technology guide](https://civ.kairo.icu/technology/), [watermill story](https://civ.kairo.icu/stories/watermills/), portraits and screenshots also refer to Alderfall. Replace these materials, the branding and the origin in `metadata.py` before publishing a different world.
+
+The build generates canonical links, social previews, structured data, [robots.txt](https://civ.kairo.icu/robots.txt) and a [sitemap](https://civ.kairo.icu/sitemap.xml) from the same routes. The sitemap lists HTML documents only. The example nginx configuration tells crawlers to exclude API responses and keeps live data out of browser caches. Run `python3 -m unittest test_public test_seo` to check the public build, discovery files, links and read-only boundary without a running model.
 
 ## Local preview with nginx
 

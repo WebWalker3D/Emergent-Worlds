@@ -76,7 +76,8 @@ There are six additional land sites and one potential orbital habitat. Discoveri
 
 - **One shared model, one decision per living person.** [Qwen3-4B-Instruct-2507, Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) runs locally through [llama.cpp b11000](https://github.com/ggml-org/llama.cpp/releases/tag/b11000). Each resident receives a separate request with a personal state snapshot, selected recent and older memories, current conditions and available choices.
 - **A live record.** The observer streams generated text and stores the requests, replies and retries. A resident's reason is the explanation the model returned. Hidden reasoning is unavailable. The archive retains more history than fits in an individual prompt.
-- **A shared outcome.** Everyone chooses from the same starting world. After all valid choices arrive, a turn-seeded draw determines who gets scarce resources first. A trade can fail if the seller has already sold the food. The simulation saves the resulting world, personal snapshots including birth and final records and a ledger of effects together in SQLite.
+- **Town jobs.** Each resident sees last shift’s production applications, jobs filled and rejections by cause. Applicants can name one optional fallback to try if the job is unavailable. Open **Town jobs** in the World view to inspect the applications and follow each resident’s outcome.
+- **A shared outcome.** Everyone chooses from the same starting world. Separate draws determine work order and meal order. Each personal record shows both positions. The simulation saves the resulting world, personal snapshots including birth and final records and a ledger of effects together in SQLite.
 
 ## Hardware
 

@@ -112,13 +112,16 @@ def query(db, route, args):
         result = []
         sql = """SELECT f.tick,f.pid,f.action,f.effect,l.data
             FROM frames f JOIN ledger l ON f.tick=l.tick AND f.pid=l.pid
-            WHERE f.action IN ('study','explore','apply') AND f.tick<?
+            WHERE f.action IN ('study','explore','apply','tend') AND f.tick<?
             ORDER BY f.tick DESC,f.pid DESC"""
         for row in db.execute(sql,(before,)):
             entry = store.unpack(row['data'])
-            if entry['target'] == key:
-                result.append({k:row[k] for k in ('tick','pid','action','effect')})
-                result[-1]['rank'] = entry['rank']
+            action, target = row['action'], entry['target']
+            if action == 'tend' and entry.get('fallback_used'):
+                action, target = entry['fallback'], entry['fallback_target']
+            if action in ('study','explore','apply') and target == key:
+                result.append(dict(tick=row['tick'], pid=row['pid'], action=action,
+                                   effect=row['effect'], rank=entry['rank']))
         return dict(rows=sorted(result,key=lambda r:(-r['tick'],r['rank'])))
     if route == '/api/turn' and pid and tick is not None:
         def get(t):

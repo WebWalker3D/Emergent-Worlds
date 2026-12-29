@@ -213,10 +213,10 @@ class PublicSearchTests(unittest.TestCase):
             self.assertEqual(len(fields), 3 if view == "turn" else 2)
             self.assertIn(f"/residents/{fields[1]}/", PROFILES)
             if view == "turn":
-                # The food guide also cites two records from the first winter.
+                # Verified meal and production examples after the founding snapshot.
                 if int(fields[2]) > self.snapshot["tick"]:
                     self.assertEqual(source, "/how-it-works/")
-                    self.assertIn(fragment, {"turn/32/103", "turn/49/102"})
+                    self.assertIn(fragment, {"turn/32/103", "turn/49/102", "turn/52/126"})
                 else:
                     self.assertGreaterEqual(int(fields[2]), 0)
         elif view == "invention":

@@ -25,7 +25,7 @@ jobs:
             runner: windows-2022
             arch: x64
           - target: macOS-arm64
-            runner: macos-15
+            runner: macos-latest
             arch: arm64
     env:
       PYTHONUTF8: '1'

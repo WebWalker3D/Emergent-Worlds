@@ -79,6 +79,8 @@ class ArchiveTests(unittest.TestCase):
                 self.assertTrue(simulate.turn(db,pool))
                 self.assertEqual(model.call_count,1)
         verify.verify(db)
+        # All actors on a partially accepted pre-upgrade shift keep its rules.
+        self.assertNotIn('employment', archive.latest(db))
         t=observer.query(db,'/api/turn',{'pid':['1'],'tick':['1']})
         self.assertEqual([a['status'] for a in t['attempts']],['interrupted','accepted'])
         self.assertEqual(t['before']['person']['id'],1)
@@ -89,6 +91,60 @@ class ArchiveTests(unittest.TestCase):
             records=observer.query(db,'/api/person',{'pid':[str(i)]})
             self.assertEqual([r['pid'] for r in records['rows']], [i,i])
             self.assertEqual(archive.recall(db,2,i)[0]['tick'],1)
+
+    def test_production_feedback_reaches_the_model_and_replays(self):
+        def stream(act):
+            packet = dict(content=json.dumps(act), stop=True, stop_type="eos",
+                          tokens_evaluated=77, tokens_predicted=5, model="test", timings={})
+            return io.BytesIO(('data: '+json.dumps(packet)+'\n\n').encode())
+
+        db = self.db
+        rest = dict(action="rest", reason="Sleep", speech="", belief="", motivation="")
+        produce = dict(rest, action="tend", reason="Want work", fallback="vote")
+        with simulate.futures.ThreadPoolExecutor(2) as pool:
+            for action in (rest, produce):
+                with patch("urllib.request.urlopen", side_effect=[stream(action) for _ in self.people]):
+                    self.assertTrue(simulate.turn(db, pool))
+                self.assertIn("employment", archive.latest(db))
+        verify.verify(db)
+        w, people = archive.latest(db), archive.residents(db, 2)
+        self.assertEqual(w["employment"]["Alderfall"]["jobs"], 99)
+        pid = int(next(iter(w["ballots"])))
+        detail = observer.query(db, '/api/turn', dict(tick=['2'], pid=[str(pid)]))
+        self.assertTrue(detail["ledger"]["fallback_used"])
+        memory = archive.recall(db, 3, pid)
+        self.assertIn("jobs", memory[0]["memory"])
+        self.assertIn("Voted", memory[0]["memory"])
+        p = people[pid-1]
+        req = simulate.prepare(w, people, p, memory, 0)
+        self.assertIn("100 applied", req["body"]["prompt"])
+        self.assertIn("99", req["body"]["prompt"])
+        self.assertIn(memory[0]["memory"], req["body"]["prompt"])
+        opts = req["body"]["json_schema"]["properties"]["fallback"]["enum"]
+        self.assertIn("", opts)
+        self.assertIn("rest", opts)
+        self.assertNotIn("tend", opts)
+        self.assertNotIn("vote", opts)  # Already voted this day.
+        with patch("urllib.request.urlopen", return_value=stream(produce)):
+            _, choice, error = simulate.infer(req, 1, SimpleQueue())
+        self.assertIsNone(choice)
+        self.assertTrue(error)
+        p["energy"] = 0
+        exhausted = simulate.prepare(w, people, p, memory, 0)
+        self.assertIn("100 applied", exhausted["body"]["prompt"])
+        self.assertNotIn("fallback", exhausted["body"]["json_schema"]["properties"])
+
+        # Technology histories must include research actually attempted as a
+        # fallback while the action log retains the original application.
+        with simulate.futures.ThreadPoolExecutor(2) as pool:
+            study = dict(produce, fallback="study")
+            with patch("urllib.request.urlopen", side_effect=[stream(study) for _ in self.people]):
+                self.assertTrue(simulate.turn(db, pool))
+        history = [row for key in ("canals", "bronze", "script")
+                   for row in observer.query(db, "/api/invention", {"key": [key]})["rows"]]
+        self.assertEqual(len(history), 99)
+        self.assertTrue(all(r["action"] == "study" for r in history))
+        verify.verify(db, start=3)
 
 
 if __name__=='__main__':

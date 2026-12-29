@@ -21,7 +21,7 @@ SYSTEM = """You are one person in Alderfall. Choose your own next action. Other 
 Return a JSON object. action: one available key. reason: one fresh first-person sentence explaining your choice in today's conditions, 20 words max. speech: for talk or seek, say something specific to the listed partner, 12 words max. Never address someone else. Use "" when working alone. belief and motivation: each "" to keep it, or one short replacement sentence if experience has genuinely changed it. You decide what matters. All choices are voluntary. You may keep your name, home and goals unchanged. Do not narrate future results."""
 
 
-def prepare(world, people, p, memories, attempt, public_gifts=""):
+def prepare(world, people, p, memories, attempt, public_gifts="", employment=True):
     if attempt >= 2:
         memories = memories[:1]
     choices = society.options(world, people, p)
@@ -38,6 +38,8 @@ def prepare(world, people, p, memories, attempt, public_gifts=""):
         text.insert(2,'Previous names: '+', '.join(p['former_names'][-3:]))
     if public_gifts:
         text.insert(-1, public_gifts)
+    if employment:
+        text.insert(-1, "Work and meal orders are drawn independently.")
     if 'life' in world:
         text.insert(3, survival.context(world, people, p))
     text.extend(f"T{m['tick']} {m['memory']}" for m in memories)
@@ -52,13 +54,19 @@ def prepare(world, people, p, memories, attempt, public_gifts=""):
     if attempt:
         text.append('Keep every field very brief. Use empty strings for unchanged beliefs and goals.')
     fields = {'action': {'type': 'string', 'enum': keys}}
+    if employment and 'tend' in choices:
+        options = [k for k in keys if k in society.FALLBACKS]
+        fields['fallback'] = {'type': 'string', 'enum': ['', *options]}
+        text.append('fallback: "" for none. Only if choosing tend, you may pick one alternative '
+                    'to try at the same rank if production is blocked: ' + ', '.join(options) + '.')
     fields.update({key: {'type': 'string', 'maxLength': limit}
                    for key, limit in [('reason', 175), ('speech', 115), ('belief', 135), ('motivation', 135)]})
     schema = {'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False}
     messages = [{'role':'system','content':naming.display(world,SYSTEM)}, {'role':'user','content':'\n'.join(text)}]
     # Qwen3-4B-Instruct-2507 template, checked against /apply-template.
     prompt = ''.join(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n" for m in messages)
-    return {'runtime': 'llama.cpp b11000', 'memories': memories, 'options': choices, 'messages': messages, 'body': {
+    return {'runtime': 'llama.cpp b11000', 'employment': employment,
+            'memories': memories, 'options': choices, 'messages': messages, 'body': {
         'model': store.MODEL, 'seed': seed, 'temperature': 0.85, 'top_p': 0.94,
         'stream': True, 'cache_prompt': True,
         'n_predict': 240 if not attempt else 320,
@@ -104,6 +112,8 @@ def infer(payload, aid, updates):
         if d['action'] not in payload['options'] or not all(isinstance(s, str) for s in d.values()):
             raise ValueError('Invalid decision')
         d = {k: v.strip() for k, v in d.items()}
+        if 'fallback' in fields and d['fallback'] not in fields['fallback']['enum']:
+            raise ValueError('Invalid fallback')
         if not d['reason']:
             raise ValueError('Missing reason')
         return raw, d, None
@@ -143,6 +153,12 @@ def turn(db, pool):
               ", ".join(f"{n} {key}" for key, n in received.items())) if received else ""
     choices = {r['pid']: (r['id'], store.unpack(r['decision'])) for r in db.execute(
         "SELECT pid,id,decision FROM attempts WHERE tick=? AND status='accepted'", (tick,))}
+    employment = True
+    if choices and 'employment' not in world:
+        # Resume a partially accepted shift using the rules its first actor saw.
+        first_id = min(aid for aid, _ in choices.values())
+        first = db.execute('SELECT request FROM attempts WHERE id=?', (first_id,)).fetchone()
+        employment = store.unpack(first[0]).get('employment', False)
     waiting = [p for p in people if p['id'] not in choices]
     random.Random(tick).shuffle(waiting)
     jobs, active, updates = {}, {}, SimpleQueue()
@@ -154,7 +170,7 @@ def turn(db, pool):
                 p = waiting.pop()
                 pid = p['id']
                 tries = db.execute('SELECT COUNT(*) FROM attempts WHERE tick=? AND pid=?', (tick, pid)).fetchone()[0]
-                request = prepare(world, people, p, store.recall(db, tick, pid), tries, notice)
+                request = prepare(world, people, p, store.recall(db, tick, pid), tries, notice, employment)
                 aid = db.execute("INSERT INTO attempts(tick,pid,started,status,request) VALUES(?,?,?,'running',?)",
                                  (tick, pid, time.time(), store.pack(request))).lastrowid
                 free = set(range(PARALLEL)) - {v['slot'] for v in active.values()}
@@ -187,7 +203,7 @@ def turn(db, pool):
     audit = {}
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
-        enable=True, registry=True, expansion=True, survival=activating)
+        enable=True, registry=True, expansion=True, survival=activating, employment=employment)
     assert world['tick'] == tick
     with db:
         receipts = gifts.apply(db, world, people, events)

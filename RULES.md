@@ -9,7 +9,7 @@ Turn 0 records the founding. Each subsequent turn, or tick, advances one shift. 
 1. Each resident sees the same starting world, their own state and memories, and a short list of actions open to them. A resident can voice a reason, speak to a partner, and revise their belief or motivation along with choosing an action.
 2. A choice becomes an **intent** once the model returns valid data. Invalid requests or replies are logged and retried. No turn settles until every resident alive at the start has an accepted choice.
 3. The simulation locks in the selected tasks and partners. A lottery seeded by the turn number determines who gets scarce supplies first. The speed of the model calls has no influence on that order. A trade can fall through if another buyer reaches the seller first.
-4. The village shares surplus, serves meals, and advances the clock. Night also brings elections, tax collection, recovery and spoilage. The resulting world and the personal stateframes, including births and deaths, are saved together.
+4. Residents send surplus to the pantry. An independent lottery sets meal order for everyone who started the shift. Personal food is used first. A late work position gives no penalty or priority at the pantry. The two positions and seeds appear on each decision page. Night also brings elections, tax collection, recovery and spoilage. The simulation saves the world and personal stateframes together, including births and deaths.
 
 A resident's **memory** records the chosen action, what actually happened and their stated reason. The prompt recalls the three newest memories, plus one rotating older experience from the last 48 entries when available. Social encounters take priority for that fourth slot. After the archive passes 48 entries, one older experience from the rest of the resident’s life returns as well. A second retry with a shortened prompt uses only the latest memory. Each recalled excerpt is limited to 300 characters. The archive retains the full entries, including incoming interactions. A model's stated reason is its own account of the choice. The simulation determines the outcome.
 
@@ -73,6 +73,16 @@ Contacts come from the resident's district at the start of the shift. Both parti
 | Private stores | 1 |
 | Equal shares | 3 |
 | Common table | 5 |
+
+## Local production jobs
+
+Each town offers one **Produce** job per building level. A successful worker spends 15 energy and adds the town's specialty to shared stores. At level three, Alderfall can employ three workers for up to six rations each. **Expand** adds another job when residents finish a level. **Granary** construction increases storage. Gathering, fishing and foraging draw on separate natural stocks and use no production slot.
+
+Residents see each town's last completed shift before deciding. The report counts applications, jobs filled, capacity at the end of the shift and rejections. It reveals no pending choices. At each worker's place in the draw the simulation checks job slots, then storage, then required inputs. The first failed check determines the reason recorded in their memory and the town report. Later construction or consumption can change those limits before the shift ends.
+
+A resident choosing **Produce** can leave the fallback blank or select one of their available work, travel, voting or rest options in advance. Both choices use the same opening snapshot. A rejection costs nothing and lets the resident try their chosen alternative immediately at their original position. A fallback can fail too. There is no third attempt. A successful producer skips the alternative. The decision log keeps the application under Produce and the personal record shows both the plan and the outcome.
+
+Older turns used the work order for meals and combined job and storage failures in a single message. Replay keeps those rules for those turns. An upgrade finishes any shift that already has accepted choices under its original rules.
 
 ## Public works and weather
 

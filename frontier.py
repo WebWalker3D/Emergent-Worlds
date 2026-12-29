@@ -132,6 +132,38 @@ def _yield(w, site):
     return max(0, min(site["output"], limit - stock))
 
 
+def job_counts():
+    return dict(applications=0, filled=0, jobs=0, storage=0, supplies=0)
+
+
+def production_block(w, town):
+    """First constraint that prevents this prebound application at its work rank."""
+    site = w["lands"][town]
+    jobs = _jobs(w, site)
+    if jobs >= site["level"]:
+        return "jobs", f"{town}: all {jobs}/{site['level']} jobs taken."
+    if not _yield(w, site):
+        return "storage", f"{town}: {site['resource']} storage full."
+    bill = _bill("tend", town)
+    if not progress.can(w, bill):
+        missing = {k: n - w["civ"][k] for k, n in bill.items() if w["civ"][k] < n}
+        return "supplies", f"{town}: short of {_price(missing)} for production."
+    return "", ""
+
+
+def employment_report(w):
+    """Only the previous settled shift is public while residents choose."""
+    lines = []
+    for town, s in w.get("employment", {}).items():
+        causes = [f"{s[key]} {reason}" for key, reason in (
+            ("jobs", "no jobs"), ("storage", "full storage"), ("supplies", "missing inputs")
+        ) if s[key]]
+        line = (f"{town} ({w['lands'][town]['resource']}): {s['applications']} applied, "
+                f"{s['filled']}/{s['capacity']} jobs filled")
+        lines.append(line + (", rejected: " + ", ".join(causes) if causes else "") + ".")
+    return " Last shift's production: " + " ".join(lines) if lines else ""
+
+
 def options(w, people, p):
     """Rotate destinations by resident and tick, independent of storage order."""
     if p["energy"] < 15:

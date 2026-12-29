@@ -60,7 +60,8 @@ def verify(db, start=1, backfill=False):
         activating = 'life' not in prior and 'life' in expected
         effects, events, links = society.resolve(
             prior, people, decisions, audit, enable='civ' in expected,
-            registry='names' in expected, expansion='lands' in expected, survival=activating)
+            registry='names' in expected, expansion='lands' in expected, survival=activating,
+            employment='employment' in expected)
         receipts = gifts.replay(db, prior, people, events)
         if activating:
             gifts.announce(db, prior, events)

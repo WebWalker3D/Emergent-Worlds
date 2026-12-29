@@ -38,6 +38,9 @@ GATHER = {
     "log": ("Woodlands", "wood", 4),
     "mine": ("Quarry", "stone", 4),
 }
+# One prebound alternative for Produce. No secondary speech, naming or family decisions.
+FALLBACKS = (set(GATHER) | {"rest", "vote", "build", "forage"}
+             | frontier.ACTIONS | progress.ACTIONS) - {"tend"}
 CAP = {"Orchards": 420, "Harbor": 390, "Woodlands": 250, "Quarry": 230}
 NAMES = """
 Ada Eli Mira Finn Iris Leo Nia Theo Cleo Arlo
@@ -235,7 +238,8 @@ def context(world, people, p):
             f"Food law: {w['policy']} ({POLICIES[w['policy']]}/6 shared); "
             f"nightly vote: {votes}. Your bonds: {ties or 'none'}."
             + (progress.context(w,p) if "civ" in w else "")
-            + (" "+frontier.context(w,p) if "lands" in w else ""))
+            + (" "+frontier.context(w,p) if "lands" in w else "")
+            + frontier.employment_report(w))
 
 
 def _bond(person, partner, change):
@@ -313,6 +317,9 @@ def _labor(w, p, action, target, events):
         if item != "food":
             gain = min(gain, 1000 - w[item])
         if gain == 0:
+            if "employment" in w:
+                cause = "Source depleted" if not w["stocks"][place] else "Storage full"
+                return f"No {item} collected at {place}. {cause}."
             return f"No {item} collected at {place}. Source depleted or stores full."
         w["stocks"][place] -= gain
         if item == "food":
@@ -421,28 +428,37 @@ def _ledger(w, p, partner):
     return out
 
 
-def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False, survival=False):
+def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False,
+            survival=False, employment=False):
     """Apply exactly one complete turn, returning effects, public events, links.
 
     Input must contain an allowed action for every resident. This preflight
     happens before mutating any state, so invalid model output can be retried.
     """
     w = world
-    # "survival" is an opt-in boundary flag so old turns still replay unchanged.
+    # Boundary flags let old turns replay with their original rules and wording.
+    employment = employment or "employment" in w
     by_id = {p["id"]: p for p in people}
     if set(by_id) != set(decisions):
         raise ValueError("Expected one decision per person")
-    bindings = {}
+    bindings, alternatives = {}, {}
     for pid, p in by_id.items():
         act = decisions[pid]["action"]
         available = _choices(w, people, p)
         if act not in available:
             raise ValueError(f"Invalid action {act!r} for {pid}")
         bindings[pid] = available[act][1]
+        if employment and act == "tend":
+            fallback = decisions[pid].get("fallback", "")
+            if fallback != "" and (fallback not in FALLBACKS or fallback not in available):
+                raise ValueError(f"Invalid fallback {fallback!r} for {pid}")
+            alternatives[pid] = (fallback, available[fallback][1] if fallback else None)
 
     rng = random.Random(930001 + w["tick"])
     order = [by_id[i] for i in sorted(by_id)]
     rng.shuffle(order)
+    if employment:
+        w["employment"] = {}
     messages = {pid: [] for pid in by_id}
     events, links = [], []
     babies = []
@@ -453,11 +469,22 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         pid = p["id"]
         decision, target = decisions[pid], bindings[pid]
         action = decision["action"]
+        denial = ""
+        if pid in alternatives:
+            fallback, fallback_target = alternatives[pid]
+            record = w["employment"].setdefault(target, frontier.job_counts())
+            record["applications"] += 1
+            blocked, denial = frontier.production_block(w, target)
+            record[blocked or "filled"] += 1
+            if blocked and fallback:
+                action, target = fallback, fallback_target
         partner = by_id.get(target[0] if action == "seek" else target)
         if audit is not None:
             original = _ledger(w, p, partner)
         counts[action] = counts.get(action, 0) + 1
-        if action in naming.ACTIONS:
+        if denial and action == "tend":
+            result = denial + " No energy spent. No fallback chosen."
+        elif action in naming.ACTIONS:
             result = ""
         elif action in life.ACTIONS:
             result = life.act(w, people, p, action, target, babies, events, messages, links)
@@ -487,6 +514,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             result = _interaction(rng, p, by_id[target], verb, decision.get("speech", ""))
             messages[target].append(result)
             links.append({"actor": pid, "target": target, "detail": result})
+        if denial and action != "tend":
+            result = f"{denial} Fallback {action}: {result}"
         if p.get("town") == "Orbit" and p["place"] not in ("Commons","Market","Harbor"):
             p["place"] = "Market"
         if result:
@@ -500,7 +529,11 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             audit[pid] = dict(rank=rank, seed=930001+w["tick"], target=target,
                               changes={k: [v, settled[k]] for k, v in original.items()
                                        if v != settled[k]})
-            if "life" in w:
+            if pid in alternatives:
+                audit[pid].update(target=bindings[pid], blocked=blocked,
+                                  fallback=fallback, fallback_target=fallback_target,
+                                  fallback_used=bool(blocked and fallback))
+            if "life" in w or employment:
                 audit[pid]["total"] = len(order)
 
     # All collected and donated rations are available before anyone eats.
@@ -511,7 +544,15 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             w["food"] += extra
             messages[p["id"]].append(f"Sent {extra} surplus to the pantry.")
     helped = hungry = 0
-    for p in order:
+    meal_order = order
+    if employment:
+        # Neither work priority nor RNG draws for actions/weather affect meals.
+        meal_seed = 1800001 + w["tick"]
+        meal_order = [by_id[i] for i in sorted(by_id)]
+        random.Random(meal_seed).shuffle(meal_order)
+    for meal_rank, p in enumerate(meal_order, 1):
+        if employment and audit is not None:
+            audit[p["id"]].update(meal_rank=meal_rank, meal_seed=meal_seed)
         source = None
         if p["food"] > 0:
             p["food"] -= 1
@@ -557,6 +598,12 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         progress.begin(w,people,events)
     if expansion and "lands" not in w:
         frontier.begin(w,people)
+    if employment:
+        # A town can be founded or expanded during settlement.
+        for name, site in w.get("lands", {}).items():
+            if site["founded"] is not None:
+                stats = w["employment"].setdefault(name, frontier.job_counts())
+                stats["capacity"] = site["level"]
     if registry and "names" not in w:
         naming.begin(w,people)
     if survival and "life" not in w:

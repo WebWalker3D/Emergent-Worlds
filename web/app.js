@@ -104,6 +104,37 @@ function mapNav(w){
  ${Object.entries(w.lands).filter(([,l])=>l.founded!=null).map(([k])=>`<a class="${k===current?'selected':''}" href="${townLink(k)}">${label(k)} · ${population(k).length}</a>`).join('')}
  <a href="#lands">Settlements ${icon('arrow',15)}</a></div>`
 }
+const blockedReason={jobs:'All jobs filled',storage:'Storage full',supplies:'Insufficient supplies'}
+function jobRow(name,entry){
+ const {applications,filled,capacity,jobs,storage,supplies}=entry
+ const rejected=jobs+storage+supplies
+ return `<div class="jobRow">
+  <div class="jobTown"><b>${esc(name)}</b><span>${fmt(applications)} application${applications===1?'':'s'}</span></div>
+  <div class="jobFill" title="Jobs filled out of total slots at the end of the shift"><span><strong>${fmt(filled)} / ${fmt(capacity)}</strong> jobs filled</span>${bar(filled,capacity)}</div>
+  <div class="jobReasons" title="Each rejected application counts once, under the first reason that blocked production."><b class="${rejected?'down':''}">${fmt(rejected)} rejected</b>
+   <span>Jobs full <strong>${fmt(jobs)}</strong></span><span>Storage full <strong>${fmt(storage)}</strong></span><span>Supplies short <strong>${fmt(supplies)}</strong></span>
+  </div>
+ </div>`
+}
+function jobReport(w,focus,expanded=false){
+ const keys=Object.keys(w.employment||{})
+ if(!keys.length)return ''
+ const selected=keys.includes(focus)?[focus]:keys
+ const rows=selected.map(key=>jobRow(publicName(key,w),w.employment[key])).join('')
+ let content=rows
+ if(selected.length>1){
+  const total={applications:0,filled:0,capacity:0,jobs:0,storage:0,supplies:0}
+  for(const key of selected)for(const field of Object.keys(total))total[field]+=w.employment[key][field]
+  content=jobRow('All towns',total)+`<details class="jobBreakdown" ${expanded?'open':''}>
+   <summary>By town · ${selected.length}</summary>${rows}</details>`
+ }
+ return `<section class="card jobReport" aria-label="Town jobs for turn ${fmt(w.tick)}">
+  <div class="jobHeading"><b>${icon('build',18)}Town jobs</b><small>${focus?'Last shift · ':''}Turn ${fmt(w.tick)}</small>
+   <a href="#log/produce/${w.tick}">Produce log · All towns ${icon('arrow',15)}</a></div>
+  ${content}
+  ${focus?'':'<small class="jobNote">Capacity reflects the end of the shift. Each rejection counts once, under the first reason that blocked production.</small>'}
+ </section>`
+}
 function townCard(key,l){
  const residents=population(key)
  const founded=l.founded!=null
@@ -112,6 +143,7 @@ function townCard(key,l){
  <p>${esc(l.biome)} · ${esc(l.resource)}</p>
  ${founded?`<div class="changes"><div><span>Population</span>${residents.length} / ${l.capacity}</div><div><span>Building tier</span>${l.level}</div></div>
  <p>${l.level>=6?'Largest buildings complete':`Construction · ${l.work} / ${l.required}`}</p>${bar(l.level>=6?1:l.work,l.level>=6?1:l.required)}
+ ${state.world.employment?.[key]?`<div class="townJobs"><h3>Town jobs · Turn ${fmt(state.world.tick)}</h3>${jobRow(publicName(key),state.world.employment[key])}</div>`:''}
  <div class="recordLinks"><a href="${townLink(key)}">Town map ↗</a><a href="${registryLink(key)}">Names ↗</a>
  ${l.founder?`<a href="${turnLink(l.founder,l.founded)}">Founded by ${esc(person(l.founder).name)} · Turn ${l.founded} ↗</a>`:'<small>Original settlement</small>'}</div>
  <div class="townPeople">${residents.map(p=>`<a href="#resident/${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatar(p,28)}</a>`).join('')}</div>`:
@@ -263,7 +295,7 @@ function dashboard(){
  if(!$('#map')){
   zoom=1
   main.innerHTML=`<div class="worldTop"><div id="date"></div><div id="progress"></div></div>
-    <div id="mapNav"></div><div id="census"></div><div id="giftNotice" aria-live="polite"></div><div class="dashboard"><div class="land">
+    <div id="mapNav"></div><div id="census"></div><div id="townJobs"></div><div id="giftNotice" aria-live="polite"></div><div class="dashboard"><div class="land">
      <div id="map"><div id="viewport"><div id="scene"><canvas aria-label="Settlement map"></canvas><div id="markers"></div></div></div>
       <div class="tools left">${btn('out','minus','Zoom out') }${btn('in','zoom','Zoom in')}</div>
       <div class="tools right">${btn('layers','layers','Toggle labels and residents') }${btn('expand','expand','Expand map')}</div>
@@ -283,6 +315,7 @@ function dashboard(){
   $('#mapNav').innerHTML=mapNav(w)
   const rulesOpen=$('.lifeGuide')?.open
   $('#census').innerHTML=census(w)
+  $('#townJobs').innerHTML=jobReport(w,mapTarget(),$('.jobBreakdown')?.open)
   if(rulesOpen&&$('.lifeGuide'))$('.lifeGuide').open=true
   if(mapTarget()==='region'&&w.lands)drawRegion(w)
   else{drawVillage($('canvas'),w,mapTarget());drawPeople()}
@@ -427,9 +460,9 @@ function logFilters(){
  const [,filter,val]=route()
  return `<div class="title"><h1>Decision log</h1><span class="muted">Qwen3-4B-Instruct-2507 · Q4_K_M</span></div>
  <div class="filters"><select id="who" aria-label="Resident" data-tick="${state.world.tick}">${logOptions(filter==='person'?val:null)}</select>
- <select id="status" aria-label="Status"><option value="">All statuses</option>${filterOptions(['running','accepted','failed','interrupted'])}</select>
- <select id="action" aria-label="Settled action"><option value="">All actions</option>${Object.keys(actions).filter(a=>!['arrival','birth'].includes(a)).map(a=>`<option value="${a}">${actions[a]} (settled)</option>`).join('')}</select>
- <input type="number" id="tick" min="1" placeholder="Turn #" aria-label="Turn number" value="${filter==='turn'&&Number.isInteger(+val)?+val:''}">
+ <select id="status" aria-label="Status"><option value="">All statuses</option>${filterOptions(['running','accepted','failed','interrupted'],filter==='produce'?'accepted':null)}</select>
+ <select id="action" aria-label="Settled action"><option value="">All actions</option>${Object.keys(actions).filter(a=>!['arrival','birth'].includes(a)).map(a=>`<option value="${a}" ${filter==='produce'&&a==='tend'?'selected':''}>${actions[a]} (settled)</option>`).join('')}</select>
+ <input type="number" id="tick" min="1" placeholder="Turn #" aria-label="Turn number" value="${['turn','produce'].includes(filter)&&Number.isInteger(+val)?+val:''}">
  <button data-cmd="reset">Reset</button></div><div id="log"></div>`
 }
 async function logPage(token){
@@ -516,7 +549,7 @@ async function chronicle(token){
  main.innerHTML=`<div class="title"><h1>Chronicle</h1><small>Four turns per day · Seven days per season</small></div><div class="chronicle">${pageBefore?'':'<div id="giftPreview"></div>'}${data.rows.map(({world:w,events,created},i)=>{
   const prev=data.rows[i+1]?.world
   return `<section class="card pad"><div class="row"><h2>${w.tick?'Turn '+fmt(w.tick):'Founding'}</h2><small>${stamp(created)}</small>${w.tick?`<a class="more" href="#log/turn/${w.tick}">Decisions ${icon('arrow',16)}</a>`:''}</div><p class="gold">World after settlement · ${when(w)} · ${eraName(w)}</p>
-   ${lifeEvents(w)}${events.map(e=>`<p>${esc(e)}</p>`).join('')}
+   ${lifeEvents(w)}${jobReport(w)}${events.map(e=>`<p>${esc(e)}</p>`).join('')}
    <div class="changes">${['food','wood','stone','treasury'].map(k=>`<div><span>${k}</span> ${fmt(w[k])} ${prev?'('+signed(w[k]-prev[k])+')':''}</div>`).join('')}</div>
    ${raw('World stateframe',w)}</section>`
  }).join('')}</div>${pagination(data.more,data.rows.at(-1)?.world.tick)}`
@@ -533,10 +566,30 @@ function attemptDetails(a){
  ${response?.chunks?raw('Streamed chunks · elapsed milliseconds and raw data',response.chunks):''}
  </section>`
 }
+function produceChoice(decision,ledger,w){
+ if(decision?.action!=='tend'||(decision.fallback===undefined&&ledger?.fallback===undefined))return ''
+ const choice=ledger?.fallback??decision.fallback
+ const target=ledger?.fallback_target
+ const reason=ledger?.blocked
+ const status=!ledger?'Awaiting settlement':reason?'Rejected · '+(blockedReason[reason]||reason):'Job filled'
+ const use=ledger&&choice?(ledger.fallback_used?'Used at the same rank':reason?'Not used':'Not needed'):''
+ return `<div class="produceChoice">
+  <div><small>Produce application</small><b class="${reason?'down':''}">${esc(status)}</b></div>
+  <div><small>Voluntary fallback</small><span>${choice?tag(choice):'None chosen'}
+   ${target!=null?' · '+label(target,w):''}${use?`<b class="${ledger.fallback_used?'used':''}">${use}</b>`:''}</span></div>
+ </div>`
+}
+function lotteries(a,total){
+ const draw=(name,rank,seed)=>`<div><span>${name}</span><strong>${fmt(rank)} of ${fmt(total)}</strong><small>Seed ${esc(seed)}</small></div>`
+ return `<div class="lotteries">${draw('Action lottery',a.rank,a.seed)}${draw('Meal lottery',a.meal_rank,a.meal_seed)}</div>
+ <p class="muted">The first draw orders actions. After everyone acts, an independent draw sets the order for meals.</p>`
+}
 function impact(a,tick){
  if(!a)return ''
- return `<h3>Direct effects · Action ${fmt(a.rank)} of ${fmt(a.total??livingAt(tick-1))}</h3>
- <p class="muted">Changes at the moment of resolution, before meals and nightfall. The turn’s draw used seed ${a.seed}.</p>
+ const total=a.total??livingAt(tick-1), separate=a.meal_rank!=null
+ return `${separate?lotteries(a,total):''}
+ <h3>Direct effects${separate?'':' · Action '+fmt(a.rank)+' of '+fmt(total)}</h3>
+ <p class="muted">Changes at the moment of resolution, before meals and nightfall.${separate?'':' The turn’s draw used seed '+esc(a.seed)+'.'}</p>
  <div class="impact">${Object.entries(a.changes).map(([name,[from,to]])=>`<div><b>${esc(name)}</b><span>${esc(from)}</span>${icon('arrow',16)}<span>${esc(to)}</span></div>`).join('')||'<p>No direct state changes.</p>'}</div>`
 }
 
@@ -551,6 +604,7 @@ async function turnPage(id,t,token){
  main.innerHTML=`<div class="trace"><a class="crumb" href="#resident/${id}">${icon('back',16)} ${esc(p.name)}’s history</a>
  <div class="row traceHead">${avatar(p,58)}<div><h1>${esc(before?.person.name||after?.person.name||p.name)} · ${t?'Turn '+fmt(t):'Founding'}</h1><small>${when((birth?end:start||end).world)}</small></div></div>
  <pre id="personalLive" hidden></pre><div class="card pad">${d?`<div class="row"><h2>Decision</h2>${tag(d.action)}</div><p class="gold">${esc(attempts.find(a=>a.decision).request.options[d.action])}</p><p>“${esc(d.reason)}”</p>${d.speech?`<p><b>${['rename','propose'].includes(d.action)?'Chosen name':'Proposed speech'}</b> · ${esc(d.speech)}</p>`:''}`:''}
+ ${produceChoice(d,ledger,start?.world)}
  ${birth?`<h2>Birth</h2><p>First record for ${link(id)}${after.person.parent!=null?` · Parent ${link(after.person.parent)} · <a class="gold" href="${turnLink(after.person.parent,t)}">Parent’s decision ↗</a>`:''}</p><p>A birth has no model call.</p>`:`<h3>${t?'Outcome':'Arrival'}</h3>`}<p class="result">${esc(after?.effect||'Pending. The world advances when every resident has chosen an action.')}</p>
  ${after?`
  ${final?`<p class="epitaph">${tag('Death')} Final turn · Age ${after.person.age} · ${esc(after.person.cause)} · <a class="gold" href="#people/memorial">Memorial ↗</a></p>`:''}
@@ -563,11 +617,12 @@ async function turnPage(id,t,token){
   return `<p>${esc(l.detail)} <a class="gold" href="${turnLink(other,t)}">View ${esc(person(other).name)}’s turn ↗</a></p>`}).join('')}
  <h3>Memory stored</h3><p>${esc(after.memory)}</p>
  ${recalled.length?`<h3>Recalled in the next 48 turns</h3><div class="row">${recalled.map(n=>`<a class="gold" href="${turnLink(id,n)}">Turn ${fmt(n)} ↗</a>`).join('')}</div>`:''}`:''}
+ ${ledger?.meal_rank!=null?raw('Settlement ledger',ledger):''}
  ${before?raw('Personal stateframe before',before.person):''}${after?raw('Personal stateframe after',after.person):''}</div>
  ${giftPanel(gifts)}
  ${attempts.map(attemptDetails).join('')}
- <section class="card pad"><h2>Shared consequences</h2><p class="muted">Residents see the same starting world. A seeded draw settles competing claims before meals and nightly rules. Promises in speech do not transfer goods. Look at the chosen action and its outcome.</p>
- ${end?lifeEvents(end.world):''}
+ <section class="card pad"><h2>Shared consequences</h2><p class="muted">Residents see the same starting world. The action lottery settles competing claims before meals and nightly rules. Promises in speech do not transfer goods. Look at the chosen action and its outcome.</p>
+ ${end?lifeEvents(end.world)+jobReport(end.world):''}
  ${end?end.events.map(e=>`<p>${esc(e)}</p>`).join(''):''}
  ${start?raw('World before',start.world):''}${end?raw('World after',end.world):''}
  ${t?`<a class="more" href="#log/turn/${t}">All calls for turn ${t} ${icon('arrow',15)}</a>`:''}</section>
@@ -672,7 +727,7 @@ function livePage(){
   $('#slotBar i').style.width='0%'
  }
  $('#settlement').innerHTML=eraStrip(state.world)+`<div class="card pad"><b class="gold">Turn ${fmt(state.world.tick)}</b> · ${when(state.world)}
- ${lifeEvents(state.world)}${state.events.map(e=>`<p>${esc(e)}</p>`).join('')}<a class="more" href="#log/turn/${state.world.tick}">Inspect outcomes ${icon('arrow',16)}</a></div>`
+ ${lifeEvents(state.world)}${jobReport(state.world,null,$('.jobBreakdown')?.open)}${state.events.map(e=>`<p>${esc(e)}</p>`).join('')}<a class="more" href="#log/turn/${state.world.tick}">Inspect outcomes ${icon('arrow',16)}</a></div>`
  if(!$('#recent').matches(':hover')||!$('#recent').children.length)$('#recent').innerHTML=liveRows()
  showStream()
 }

@@ -289,6 +289,60 @@ header .shell{gap:clamp(16px,2.2vw,34px)}nav{gap:clamp(14px,1.6vw,26px)}nav a{wh
  .census{line-height:1.3}
 }
 
+/* Each town reports only applications from the completed shift. */
+.jobReport,.townJobs{container-type:inline-size;font-variant-numeric:tabular-nums}
+.jobReport{padding-inline:18px;background:#151d28}
+#townJobs .jobReport{margin-bottom:15px}
+.jobHeading,.jobHeading b,.jobHeading a,.jobReasons{display:flex;align-items:center;flex-wrap:wrap}
+.jobHeading{gap:6px 13px;padding-block:11px;border-bottom:1px solid var(--line)}
+.jobHeading b{gap:8px;font-size:15px}
+.jobHeading svg,.jobHeading a{color:var(--gold)}
+.jobHeading a{margin-left:auto;gap:6px;font-size:13px;font-weight:600}
+.jobHeading a:hover{text-decoration:underline;text-underline-offset:3px}
+.jobReport .jobBreakdown{margin:0}
+.jobBreakdown summary{color:var(--gold);font-size:13px;padding-block:10px}
+.jobNote{display:block;padding-bottom:12px}
+.jobRow{display:grid;align-items:center;gap:12px 32px;grid-template-columns:minmax(130px,1fr) minmax(115px,1fr) minmax(410px,2.8fr);padding-block:12px;color:#b9c6d7;font-size:13px}
+.jobRow+.jobRow{border-top:1px solid var(--line)}
+.jobTown{display:flex;flex-direction:column;overflow-wrap:anywhere}
+.jobTown b{color:#f6eddc;font-size:15px}
+.jobFill .bar{margin-top:6px}
+.jobFill .bar i{background:var(--green)}
+.jobFill strong{color:var(--green);font-size:15px}
+.jobReasons{justify-content:space-between;gap:6px 12px}
+.jobReasons strong{margin-left:3px;color:var(--ink);font-size:14px}
+.jobReasons b:not(.down){color:#dae2ef}
+.townJobs{border-bottom:1px solid var(--line)}
+.townJobs h3{margin-bottom:0}
+#settlement .jobReport{margin-top:14px}
+#settlement .jobHeading a{margin-top:0}
+@container (max-width:810px){
+ .jobRow{grid-template-columns:1fr 1fr;gap:9px 18px}
+ .jobReasons{grid-column:1/-1}
+}
+@container (max-width:475px){
+ .jobHeading a{width:100%;margin-left:0}
+ .jobReasons{display:grid;grid-template-columns:1fr 1fr;column-gap:6px}
+ .jobRow,.jobHeading small,.jobHeading a{font-size:12px}
+ .jobFill strong,.jobReasons strong{font-size:13px}
+}
+
+/* A fallback can be chosen before the result of a Produce application is known. */
+.produceChoice,.lotteries{display:grid;grid-template-columns:1fr 1fr;margin-top:17px;gap:1px;overflow:hidden;border:1px solid #303d4e;background:#303d4e;border-radius:10px}
+.produceChoice>div,.lotteries>div{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0;background:#141b25;padding:13px 16px;overflow-wrap:anywhere}
+.produceChoice small{width:100%}
+.produceChoice span{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.produceChoice span b{color:#c8d0df;font-size:13px}
+.produceChoice span .used{color:var(--green)}
+.lotteries{font-variant-numeric:tabular-nums}
+.lotteries strong{font-size:16px;color:var(--gold)}
+.lotteries>div+div strong{color:var(--green)}
+.lotteries small{margin-left:auto}
+@media(max-width:740px){
+ .lotteries,.produceChoice{grid-template-columns:1fr}
+ .jobReport{padding-inline:12px}
+}
+
 /* Gifts are receipts for changes made after settlement. */
 .giftNotice{display:flex;align-items:center;gap:12px;padding:11px 16px;margin-bottom:15px;border-color:#554a36;background:#282622;color:var(--gold)}
 .giftNotice:hover{background:#332e25;border-color:#917448}.giftNotice .more{margin-left:auto;white-space:nowrap}

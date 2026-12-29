@@ -24,7 +24,7 @@ Follow [Otto Ha’s first three seasons](https://civ.kairo.icu/residents/5/) and
 
 After the world opens, double-click **Gifts** beside Go. Windows calls it **Gifts.cmd** and macOS calls it **Gifts.command**. Only the owner panel can queue a grant. The regular observer stays read-only.
 
-1. Choose **Settlement** for shared food, timber, stone, metal, power or parts. Choose **Resident** to give food or energy to one of the 100 people.
+1. Choose **Settlement** for shared food, timber, stone, metal, power or parts. Choose **Resident** to give food or energy to one living resident.
 2. Enter a whole amount from 1 to 1,000. Select **Review grant** to see the recipient, balance and storage limit. **Confirm grant** queues it once.
 3. Watch the next turn settle. The gift arrives after actions and meals, so it can help with the following shift. The **Chronicle** records the amount requested, how much fit and the before and after balances. Any excess is discarded.
 
@@ -40,7 +40,7 @@ Go creates a private **Gifts.html** shortcut in your data folder while it is run
 | --- | --- |
 | **World** | Watch residents move around town. Follow the food supply, timber, stone, treasury, weather and public works. Zoom out to the region to see surveys, housing and migration. |
 | **Live** | See the actual model responses arrive as text. The counters distinguish people waiting, generating and finished. Select a resident to see the request behind a choice. |
-| **Residents** | Each of the 100 residents has a permanent page with their beliefs, motivations, relationships, tools, skills, memories and personal history. Search by a current or former name. |
+| **Residents** | Each resident has a permanent page for health, meals, family, beliefs, motivations, relationships, tools, skills, memories and personal history. The memorial keeps the records of those who die. Search by a current or former name. |
 | **Decision log** | Inspect the prompt, memories recalled, available actions, raw response, validation attempts and stated reason. Compare the person's before and after snapshots, direct effects, other interactions and net changes for the turn. |
 | **Technology** | Follow each research contribution and prototype attempt. See who supplied the last piece and what the invention changed. |
 | **Names** | Follow personal name changes and public proposals, ballots, reasons and outcomes. Earlier records keep the names used at the time. |
@@ -68,13 +68,15 @@ Research and successful prototypes can carry the settlement from the Agrarian er
 
 [![The regional map showing the original settlement and six unsurveyed sites](docs/screenshots/region.png)](docs/screenshots/region.png)
 
-The population stays at **100**. There are six additional land sites and one potential orbital habitat. Discoveries, construction and migration happen within the [simulation rules](RULES.md). The model chooses among actions available to each person. Outcomes depend on supplies, competing choices and the rules of the world.
+The world begins with **100 founders**. Missing meals depletes nutrition even at zero energy. Residents can forage at zero energy, become ill and recover, or die from starvation or old age. Healthy adults can choose to raise children when supplies and housing allow. Children grow up with their own memories and decisions. The target remains 100 living residents. Empty places can stay empty.
+
+There are six additional land sites and one potential orbital habitat. Discoveries, construction and migration happen within the [simulation rules](RULES.md). The model chooses among actions available to each person. Outcomes depend on supplies, competing choices and the rules of the world.
 
 ## What makes a turn
 
-- **One shared model, 100 separate decisions.** [Qwen3-4B-Instruct-2507, Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) runs locally through [llama.cpp b11000](https://github.com/ggml-org/llama.cpp/releases/tag/b11000). Each resident receives a separate request with a personal state snapshot, selected recent and older memories, current conditions and available choices.
+- **One shared model, one decision per living person.** [Qwen3-4B-Instruct-2507, Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) runs locally through [llama.cpp b11000](https://github.com/ggml-org/llama.cpp/releases/tag/b11000). Each resident receives a separate request with a personal state snapshot, selected recent and older memories, current conditions and available choices.
 - **A live record.** The observer streams generated text and stores the requests, replies and retries. A resident's reason is the explanation the model returned. Hidden reasoning is unavailable. The archive retains more history than fits in an individual prompt.
-- **A shared outcome.** All 100 choose from the same starting world. After 100 valid choices arrive, a turn-seeded draw determines who gets scarce resources first. A trade can fail if the seller has already sold the food. The simulation saves the resulting world, 100 new personal snapshots and a ledger of effects together in SQLite.
+- **A shared outcome.** Everyone chooses from the same starting world. After all valid choices arrive, a turn-seeded draw determines who gets scarce resources first. A trade can fail if the seller has already sold the food. The simulation saves the resulting world, personal snapshots including birth and final records and a ledger of effects together in SQLite.
 
 ## Hardware
 
@@ -88,7 +90,7 @@ These are practical starting estimates for running the full world. Turn speed va
 | Free disk | 8 GB to get started | 20 GB or more on SSD, with room for history |
 | Software | Windows 10/11 x64, Ubuntu 22.04+ x64 or comparable Linux, or macOS 15+ on Apple silicon | A current desktop browser and current graphics drivers |
 
-The CPU test used about **4.4 GiB** for the inference process with one active request. A single resident took about 23 seconds in that test. A whole turn needs 100 accepted decisions and can take many minutes on CPU. The original run used an RTX 3060 with 12 GB of VRAM and 16 simultaneous requests. The Live tab shows activity before a turn is complete.
+The CPU test used about **4.4 GiB** for the inference process with one active request. A single resident took about 23 seconds in that test. A turn with 100 residents needs 100 accepted decisions and can take many minutes on CPU. The original run used an RTX 3060 with 12 GB of VRAM and 16 simultaneous requests. The Live tab shows activity before a turn is complete.
 
 Go selects Metal on Apple silicon or CUDA on compatible NVIDIA systems with about 8 GB or more VRAM. It can fall back to CPU. The default concurrency is 2 on CPU, 4 on Metal and 8 on CUDA. The launcher pauses new turns below 2 GB of free disk space.
 

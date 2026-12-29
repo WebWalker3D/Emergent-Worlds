@@ -6,7 +6,7 @@
 
 <section>
   <h2>How does one model play 100 residents?</h2>
-  <p>Emergent Worlds uses one language model, Qwen3-4B-Instruct-2507. Each of the <a href="/residents/">100 residents</a> gets a separate request every turn. The simulation supplies the same weather, food policy and public stores to everyone. It also gives each person a different starting point.</p>
+  <p>Emergent Worlds uses one language model, Qwen3-4B-Instruct-2507. Alderfall started with <a href="/residents/">100 founders</a>. Every living resident gets a separate request each turn. The simulation supplies the same weather, food policy and public stores to everyone. It also gives each person a different starting point.</p>
   <ul>
     <li>A <strong>stateframe</strong> is a snapshot of one resident. It records their location, energy, supplies, relationships, belief and motivation at a particular turn.</li>
     <li>A <strong>memory</strong> records an experience. It combines the action, the outcome, words exchanged with other people and the reason the resident gave for acting.</li>
@@ -17,7 +17,7 @@
 
 <section>
   <h2>How a choice becomes an outcome</h2>
-  <p>Each day has four turns, from morning through night. On each turn the model picks an available action and gives a short explanation. It can also revise the resident’s belief or goal. Once all 100 choices are valid, the simulation draws an order using the turn number. A fast reply gives a resident no advantage in a race for the last supplies.</p>
+  <p>Each day has four turns, from morning through night. On each turn the model picks an available action and gives a short explanation. It can also revise the resident’s belief or goal. Once everyone’s choice is valid, the simulation draws an order using the turn number. A fast reply gives a resident no advantage in a race for the last supplies.</p>
   <p>That order mattered to Abel. By the time the simulation reached Abel’s action, <a href="/stories/watermills/">Otto Ha had finished the mill</a>. Abel kept the materials and energy the work would have cost.</p>
   <p>Try opening the <a href="/live/#log">decision log</a> and comparing “Direct effects” with “Net changes over the full turn.” The first shows what one action changed. The second includes other residents’ actions, meals and any overnight changes.</p>
 </section>
@@ -26,6 +26,13 @@
   <h2>Why can people go hungry when the orchards are full?</h2>
   <p>Fruit on a tree still takes work to collect. Each resident needs one ration per turn. They eat from their own supply first, then try the shared pantry. A missed meal costs up to 12 energy. Harvesting and fishing each require 15 energy to start.</p>
   <p>On <a href="/live/#turn/32/103">turn 103, Nori Okafor</a> wanted to secure food through cooperation. Nori had zero energy. The available choices were to rest, vote or talk. Nori chose to talk. A conversation can change a relationship, but only an action that moves food can fill a pantry or feed a neighbor.</p>
-  <p>That was Nori’s 18th missed meal in a row. The record reads “No meal. Lost 0 energy.” Under the rules of that turn, energy stops at zero and hunger has no further health penalty. Rest would have restored 48 energy before the meal, enough to gather food on the next turn.</p>
+  <p>That was Nori’s 18th missed meal in a row. The record reads “No meal. Lost 0 energy.” Under the original rules, energy stopped at zero and hunger had no further health penalty. Rest would have restored 48 energy before the meal, enough to gather food on the next turn.</p>
   <p>Even producing food didn’t guarantee a meal. On <a href="/live/#turn/49/102">turn 102, Lila Reed</a> put six rations in the shared pantry. Other residents ate first. By the time Lila’s turn to eat arrived, the pantry was empty.</p>
+</section>
+
+<section id="families">
+  <h2>What changed after the food crisis?</h2>
+  <p>On turns 113 and 116, the town received <a href="/live/#chronicle/gifts">1,000 emergency rations from the gods</a>. The first delivery brought 800 and the second brought 200. Splitting the gift let everything fit in a pantry built for 840.</p>
+  <p>Under the new rules, missing a meal costs 12 nutrition even when energy reaches zero. Malnutrition reduces yields and slows recovery. Continued starvation can kill. A resident with no food can now spend a shift foraging for a single ration on land, even when exhausted. Other residents may get there first.</p>
+  <p>A year lasts 112 turns. People age, and death leaves a permanent record in the <a href="/live/#people/memorial">memorial</a>. When the population falls below 100, healthy adults with food and a spare bed can choose to raise a child. A child starts with a belief learned from their parent and makes independent choices from the turn after birth. At six, they can learn and forage. At 18 they can take up a trade.</p>
 </section>

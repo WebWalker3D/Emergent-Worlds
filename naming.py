@@ -194,6 +194,9 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
         elif not ballot:
             if state["cooldowns"].get(key, 0) > w["tick"]:
                 error = "This name is still in its waiting period."
+            elif new and any(_fold(new) == _fold(old) or _fold(new).split()[0] == _fold(old).split()[0]
+                             for old in w.get("life", {}).get("retired_names", [])):
+                error = "That name is reserved for a resident in the memorial."
             else:
                 error = _invalid(state, people, new, pid if action == "rename" else None)
         elif (key not in pending or not proposal["origin"] < tick <= proposal["deadline"]
@@ -248,5 +251,7 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
                   f"with {yes} for and {no} against.")
         _record(state, b, b["proposer"], tick, status, b["reason"], detail)
         events.append(detail)
-        messages[b["proposer"]].append(detail)
+        # A proposal can be resolved after the resident's final turn.
+        if b["proposer"] in messages:
+            messages[b["proposer"]].append(detail)
     return state["records"]

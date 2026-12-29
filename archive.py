@@ -61,7 +61,7 @@ def initialize(db, genesis):
         db.execute("UPDATE attempts SET status='interrupted',ended=?,error='Worker restarted before response was recorded' WHERE status='running'", (time.time(),))
         if not db.execute('SELECT 1 FROM worlds LIMIT 1').fetchone():
             world, people = genesis()
-            save(db, world, people, {}, {}, ['100 settlers founded Alderfall.'], [])
+            save(db, world, people, {}, {}, [f'{len(people)} settlers founded Alderfall.'], [])
 
 
 def save(db, world, people, choices, effects, events, links, audit=None):
@@ -73,15 +73,19 @@ def save(db, world, people, choices, effects, events, links, audit=None):
     for p in people:
         pid = p['id']
         related = [x for x in links if pid in (x['actor'], x['target'])]
-        if tick:
+        if not tick:
+            aid, action = None, 'arrival'
+            memory = effect = f"I settled in {p['place']} as a {p['role'].lower()}. {p['motivation']}"
+        elif p.get('born') == tick:
+            # A newborn starts with a memory and first state, before any model call.
+            aid, action = None, 'birth'
+            memory = effect = effects[pid]
+        else:
             if audit is not None:
                 db.execute("INSERT INTO ledger VALUES(?,?,?)", (tick, pid, pack(audit[pid])))
             aid, d = choices[pid]
             action, effect = d['action'], effects[pid]
             memory = f"{action}: {effect} Goal at the time: {d['reason']}"
-        else:
-            aid, action = None, 'arrival'
-            memory = effect = f"I settled in {p['place']} as a {p['role'].lower()}. {p['motivation']}"
         db.execute("INSERT INTO frames VALUES(?,?,?,?,?,?,?,?)",
                    (tick, pid, action, effect, memory, pack(p), pack(related), aid))
 
@@ -90,8 +94,11 @@ def latest(db):
     return unpack(db.execute("SELECT state FROM worlds ORDER BY tick DESC LIMIT 1").fetchone()[0])
 
 
-def residents(db, tick):
-    return [unpack(r[0]) for r in db.execute("SELECT state FROM frames WHERE tick=? ORDER BY pid", (tick,))]
+def residents(db, tick, *, include_dead=False):
+    """Return the next turn's actors, or all frames saved at this boundary."""
+    rows = db.execute("SELECT state FROM frames WHERE tick=? ORDER BY pid", (tick,))
+    people = (unpack(row[0]) for row in rows)
+    return [p for p in people if include_dead or p.get('died') is None]
 
 
 def recall(db, tick, pid):
@@ -105,8 +112,13 @@ def recall(db, tick, pid):
         varied = [r for r in older if r['action'] not in {s['action'] for s in selected}]
         pool = social or varied or older
         selected.append(pool[(tick + pid) % len(pool)])
-    if tick > 48:
-        remote = (pid * 631 + tick * 103) % (tick-48)
-        selected.append(db.execute('SELECT tick,memory FROM frames WHERE pid=? AND tick=?',
-                                   (pid, remote)).fetchone())
+    if len(past) == 48:
+        # This range starts at the person's own first frame, which can be
+        # thousands of turns after the founding. Preserve the founder rotation.
+        first = db.execute('SELECT MIN(tick) FROM frames WHERE pid=?', (pid,)).fetchone()[0]
+        span = past[-1]['tick'] - first
+        if span > 0:
+            remote = first + (pid * 631 + tick * 103) % span
+            selected.append(db.execute('''SELECT tick,memory FROM frames WHERE pid=? AND tick<=?
+                                          ORDER BY tick DESC LIMIT 1''', (pid, remote)).fetchone())
     return [{'tick': r['tick'], 'memory': r['memory'][:300]} for r in selected]

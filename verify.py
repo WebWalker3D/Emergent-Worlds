@@ -6,46 +6,80 @@ import society
 import gifts
 
 
+def _decisions(db, tick, people):
+    decisions, attempts = {}, {}
+    for row in db.execute("""SELECT id,pid,decision,response FROM attempts
+                             WHERE status='accepted' AND tick=?""", (tick,)):
+        d = store.unpack(row['decision'])
+        raw = store.unpack(row['response'])['choices'][0]['message']['content']
+        if {k: v.strip() for k, v in json.loads(raw).items()} != d:
+            raise ValueError(f"Turn {tick} decision differs from model response")
+        decisions[row['pid']] = d
+        attempts[row['pid']] = row['id']
+    if set(decisions) != {p['id'] for p in people}:
+        raise ValueError(f'Turn {tick} accepted calls do not match the living population')
+    return decisions, attempts
+
+
+def _verify_frames(db, tick, people, decisions, attempts, effects, links, strict):
+    # A birth has a state and memory but no call. A final decision and its
+    # outcome still belong to a resident who died during settlement.
+    frames = {r['pid']: r for r in db.execute("SELECT * FROM frames WHERE tick=?", (tick,))}
+    if set(frames) != {p['id'] for p in people}:
+        raise ValueError(f'Turn {tick} frame IDs differ from the settled population')
+    for p in people:
+        pid = p['id']
+        row = frames[pid]
+        if p != store.unpack(row['state']):
+            raise ValueError(f'Turn {tick} state mismatch for resident {pid}')
+        if p.get('born') == tick:
+            action, memory = 'birth', effects[pid]
+        else:
+            d = decisions[pid]
+            action = d['action']
+            memory = f"{action}: {row['effect']} Goal at the time: {d['reason']}"
+        if (row['attempt'], row['action'], row['memory']) != (attempts.get(pid), action, memory):
+            raise ValueError(f'Turn {tick} decision or memory mismatch for resident {pid}')
+        # Early legacy archives omitted some routine meal and work messages.
+        if strict and row['effect'] != effects[pid]:
+            raise ValueError(f'Turn {tick} effect mismatch for resident {pid}')
+        related = [link for link in links if pid in (link['actor'], link['target'])]
+        if related != store.unpack(row['links']):
+            raise ValueError(f'Turn {tick} interactions mismatch for resident {pid}')
+
+
 def verify(db, start=1, backfill=False):
     last = store.latest(db)['tick']
-    for tick in range(start, last+1):
-        people = store.residents(db, tick-1)
-        result = store.residents(db, tick)
-        prior, expected = [store.unpack(row[0]) for row in db.execute(
-            "SELECT state FROM worlds WHERE tick IN (?,?) ORDER BY tick", (tick-1, tick))]
-        calls = db.execute("""SELECT a.pid,a.decision,a.response FROM attempts a JOIN frames f
-                  ON f.attempt=a.id AND f.pid=a.pid AND f.tick=a.tick
-                  WHERE a.status='accepted' AND a.tick=?""", (tick,))
-        decisions = {}
-        for row in calls:
-            d = store.unpack(row['decision'])
-            raw = store.unpack(row['response'])['choices'][0]['message']['content']
-            if {k:v.strip() for k,v in json.loads(raw).items()} != d:
-                raise ValueError('Decision differs from model response')
-            decisions[row['pid']] = d
+    for tick in range(start, last + 1):
+        people = store.residents(db, tick - 1)
+        prior_row, saved = db.execute(
+            "SELECT state,events FROM worlds WHERE tick IN (?,?) ORDER BY tick", (tick - 1, tick))
+        prior, expected = store.unpack(prior_row['state']), store.unpack(saved['state'])
+        decisions, attempts = _decisions(db, tick, people)
         audit = {}
-        effects,events,_ = society.resolve(prior, people, decisions, audit, enable="civ" in expected, registry="names" in expected, expansion="lands" in expected)
+        activating = 'life' not in prior and 'life' in expected
+        effects, events, links = society.resolve(
+            prior, people, decisions, audit, enable='civ' in expected,
+            registry='names' in expected, expansion='lands' in expected, survival=activating)
         receipts = gifts.replay(db, prior, people, events)
-        if receipts:
-            gifts.remember(receipts, effects)
-            for pid in {r['pid'] for r in receipts if r['pid'] is not None}:
-                row = db.execute('SELECT effect, memory FROM frames WHERE tick=? AND pid=?',(tick,pid)).fetchone()
-                if row[0] != effects[pid] or effects[pid] not in row[1]:
-                    raise ValueError(f'Turn {tick} personal gift mismatch')
-            stored = json.loads(db.execute('SELECT events FROM worlds WHERE tick=?',(tick,)).fetchone()[0])
-            if stored != events:
-                raise ValueError(f'Turn {tick} gift events mismatch')
-        if len(decisions)!=100 or prior!=expected or people!=result:
-            raise ValueError(f'Turn {tick} does not reproduce saved states')
-        existing = {r[0]:store.unpack(r[1]) for r in db.execute(
+        if activating:
+            gifts.announce(db, prior, events)
+        gifts.remember(receipts, effects)
+        if prior != expected:
+            raise ValueError(f'Turn {tick} does not reproduce the saved world')
+        if json.loads(saved['events']) != events:
+            raise ValueError(f'Turn {tick} events mismatch')
+        _verify_frames(db, tick, people, decisions, attempts, effects, links,
+                       strict='life' in expected or bool(receipts))
+        existing = {r[0]: store.unpack(r[1]) for r in db.execute(
             'SELECT pid,data FROM ledger WHERE tick=?', (tick,))}
-        if existing and existing != audit:
+        if existing != audit and (existing or ('life' in expected and not backfill)):
             raise ValueError(f'Turn {tick} ledger mismatch')
         if backfill and not existing:
             with db:
                 db.executemany('INSERT INTO ledger VALUES(?,?,?)',
                                [(tick,pid,store.pack(entry)) for pid,entry in audit.items()])
-        print(f'Turn {tick}: 100 decisions, 100 personal stateframes and world verified')
+        print(f'Turn {tick}: {len(decisions)} decisions, {len(people)} personal stateframes and world verified')
 
 
 if __name__=='__main__':

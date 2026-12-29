@@ -1,15 +1,15 @@
 # Life in Alderfall
 
-Alderfall starts with 100 residents. The population stays fixed so you can follow the same people throughout the run. Everyone has a name, age, trade, trait, belief, motivation, location, energy, food, coins and a personal set of relationships. Initial relationships include two neighbors and someone from another district. All residents share a model, but each has a separate prompt and history.
+Alderfall starts with 100 residents. The target is 100 living residents. Deaths open places that residents can choose to fill by raising children. Everyone has a name, age, trade, trait, belief, motivation, location, energy, food, coins and a personal set of relationships. Initial relationships include two neighbors and someone from another district. All residents share a model, but each has a separate prompt and history.
 
 ## Reading a turn
 
 Turn 0 records the founding. Each subsequent turn, or tick, advances one shift. Four shifts make a day, in the order Morning, Afternoon, Evening, Night. Each season lasts seven days. Spring starts the year.
 
 1. Each resident sees the same starting world, their own state and memories, and a short list of actions open to them. A resident can voice a reason, speak to a partner, and revise their belief or motivation along with choosing an action.
-2. A choice becomes an **intent** once the model returns valid data. Invalid requests or replies are logged and retried. No turn settles until all 100 choices are accepted.
+2. A choice becomes an **intent** once the model returns valid data. Invalid requests or replies are logged and retried. No turn settles until every resident alive at the start has an accepted choice.
 3. The simulation locks in the selected tasks and partners. A lottery seeded by the turn number determines who gets scarce supplies first. The speed of the model calls has no influence on that order. A trade can fall through if another buyer reaches the seller first.
-4. The village shares surplus, serves meals, and advances the clock. Night also brings elections, tax collection, recovery and spoilage. The resulting world and all 100 new personal stateframes are saved together.
+4. The village shares surplus, serves meals, and advances the clock. Night also brings elections, tax collection, recovery and spoilage. The resulting world and the personal stateframes, including births and deaths, are saved together.
 
 A resident's **memory** records the chosen action, what actually happened and their stated reason. The prompt recalls the three newest memories, plus one rotating older experience from the last 48 entries when available. Social encounters take priority for that fourth slot. After the archive passes 48 entries, one older experience from the rest of the resident’s life returns as well. A second retry with a shortened prompt uses only the latest memory. Each recalled excerpt is limited to 300 characters. The archive retains the full entries, including incoming interactions. A model's stated reason is its own account of the choice. The simulation determines the outcome.
 
@@ -30,6 +30,31 @@ Gathering specialists collect up to two extra units. Construction specialists co
 Each harvest or fishing trip contributes a fixed amount to the pantry under the day's law. The worker always keeps at least one ration from a successful haul. Personal food above seven goes to the pantry before meals. Everyone eats one personal ration per shift, drawing from the pantry if they have none. Missing a meal costs up to 12 energy. Energy never falls below zero. Everyone recovers up to 12 energy at night.
 
 The pantry starts with room for 600 rations. Excess after meals goes to waste. One tenth of the remaining stock, rounded down, spoils at night.
+
+## Hunger and survival
+
+Health and nutrition start at 100 on the first completed turn after startup or upgrade. Existing worlds keep their earlier decisions, dates, supplies and outcomes. Historical missed meals carry no new penalties. Every subsequent prompt shows the resident the physical consequences of eating or missing the next meal. Talking about sharing food can change a relationship. A transfer requires an action that actually moves supplies.
+
+A meal restores up to eight nutrition, clears the consecutive miss count and restores four health if the new nutrition is at least 56. A missed meal costs 12 nutrition even at zero energy. The new nutrition determines health loss on that missed meal.
+
+| Nutrition after a miss | Health lost |
+| --- | --- |
+| 65–100 | 0 |
+| 29–64 | 2 |
+| 1–28 | 6 |
+| 0 | 12 |
+
+Malnutrition starts at 64 nutrition. Illness starts at 28 nutrition or 55 health. A resident is critical at zero nutrition or 25 health and dies at zero health. From a full start, 15 uninterrupted missed meals are fatal. Malnutrition reduces a normal gathering trip by one unit and a rest by eight energy. Illness or critical condition doubles those penalties. The nightly energy recovery still occurs.
+
+**Forage** spends the shift gathering one personal ration, even at zero energy. Residents aged six or older with no personal food can try it on land. The identified orchard or harbor must still have stock when the action resolves. A successful trip takes one unit from that source. No ration appears if another worker got there first.
+
+## Families and the memorial
+
+A year is 112 turns. Founders have staggered birthdays. Each resident has a seeded lifespan of 84–100 years. A death is permanent. The memorial links to the final turn and the full history. Family members receive a memory of the loss. The oldest living child inherits coins and as much food as fits, with surplus going to public stores. Without an heir, coins and food go to the town. If nobody survives, the world stops advancing and the archive stays open.
+
+**Raise a child** is a voluntary choice for adults with at least 75 health, 76 nutrition and 15 energy. It requires a vacant local bed and room below the population target. At least three personal or public rations must be available. Two move to the newborn and the parent spends 15 energy. The turn lottery settles competing claims. The same adult can choose this again after one year. Birth and caregiving are modeled as one event with one parent.
+
+Each newborn has a unique ID, birth record, family links, an initial belief from their parent and an independent memory. Their first model call is on the following turn. Young children can rest or ask a local adult for help. At six they can also learn a trade, talk, share, forage and choose a name when offered. At 18 they take up their trade and enter the adult action pool. Nobody inherits a deceased resident’s ID, memories or model responses.
 
 ## Neighbors and government
 
@@ -66,7 +91,7 @@ Sources replenish each shift up to their local limits. Winter reduces fruit and 
 
 ## Historical development
 
-In the original run pictured in the README, public workshops opened at the end of turn 20. New worlds introduce workshops at the end of their first turn. These eras summarize a fictional development path. The same 100 people persist throughout the run. Days group four shifts, with meals and nights marking the passage of time.
+In the original run pictured in the README, public workshops opened at the end of turn 20. New worlds introduce workshops at the end of their first turn. These eras summarize a fictional development path. Skills and relationships belong to individuals, while knowledge and buildings can outlive them. Days group four shifts, with meals and nights marking the passage of time.
 
 The Technology view shows the causes of pressure, the current research and prototype progress, the requirements per prototype attempt and every resident's contribution. The simulation offers a changing selection of studies. An available older project can still attract workers. Residents can ignore all of these in favor of food, rest, relationships, elections or existing public projects. Time never grants a discovery.
 
@@ -105,8 +130,8 @@ Orbital settlement requires all three space technologies, a successful satellite
 
 ## Owner gifts
 
-Gifts are optional, positive grants from outside the world. The owner can queue 1–1,000 units per grant. The simulation keeps all 100 decisions based on the original starting state. It settles work, interactions, meals and any night effects first, then applies pending gifts in order before saving the world. A request that arrives during that final database transaction waits for the next turn. A gift cannot retroactively pay for a failed action or erase a missed meal.
+Gifts are optional, positive grants from outside the world. The owner can queue 1–1,000 units per grant. The simulation keeps all decisions based on the original starting state. It settles work, interactions, meals and any night effects first, then applies pending gifts in order before saving the world. A request that arrives during that final database transaction waits for the next turn. A gift cannot retroactively pay for a failed action or erase a missed meal.
 
-Shared food uses the current pantry limit, timber and stone each have room for 1,000, and metal, power and parts each have room for 500. A person can hold seven food and 100 energy. A full store accepts nothing. The ledger records the amount requested, accepted and discarded, with the balances immediately before and after each delivery.
+Shared food uses the current pantry limit, timber and stone each have room for 1,000, and metal, power and parts each have room for 500. A person can hold seven food and 100 energy. A full store accepts nothing. A gift to someone who dies before delivery is recorded as unapplied. The ledger records the amount requested, accepted and discarded, with the balances immediately before and after each delivery.
 
 Gifts never change a name, law, technology, goal or action directly. Residents receive news of shared deliveries in the next decision prompt. Personal receipts enter the recipient's memory. The public Chronicle and turn records show the receipt. Replaying the same turn uses its recorded grants, and retrying an interrupted request with the same ID cannot create another grant.

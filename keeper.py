@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             with closing(archive.connect(True)) as db:
                 db.execute("BEGIN")
                 world = archive.latest(db)
-                people = archive.residents(db, world['tick'])
+                people = [p for p in archive.residents(db, world['tick']) if not p.get('died')]
                 records = gifts.history(db)
         except (sqlite3.Error, TypeError):
             return self.reply(503, {"error": "The world is starting. Please try again shortly."})

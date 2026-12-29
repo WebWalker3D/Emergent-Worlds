@@ -129,14 +129,14 @@ def build_live(target, write, nav):
     page = (ROOT / 'web/index.html').read_text()
     page = page.replace('src="/', 'src="/live/').replace('href="/', 'href="/live/')
     head = seo.head('/live/', LIVE_TITLE,
-                    'Watch 100 AI residents live in Alderfall. Inspect the map, read model replies as they arrive and trace every choice to its costs, memories and consequences.',
+                    'Watch Alderfall’s AI residents live. Inspect the map, read model replies as they arrive and trace every choice to its costs, memories and consequences.',
                     crumbs=[(seo.NAME, '/'), ('Live view', '/live/')])
     page = page.replace('<title>Alderfall · World observer</title>', head)
     page = page.replace('</head>', '<link rel="stylesheet" href="/navigation.css"></head>')
     page = page.replace('<body>', '<body>' + nav)
     page = page.replace('Connecting to Alderfall…', """<div class="card pad">
       <h1>Live AI civilization simulation</h1>
-      <p>Follow 100 residents of Alderfall as they trade, build and choose what to discover next.
+      <p>Follow the residents of Alderfall as they trade, build and choose what to discover next.
       Select a resident to see the memories, Qwen3 replies and outcomes behind each choice.</p>
       <noscript>Enable JavaScript for live updates or browse the <a href="/residents/">first three seasons</a>.</noscript>
       </div>""")
@@ -170,7 +170,7 @@ def build(target):
     nav = (SITE / 'navigation.html').read_text()
     homepage = (SITE / 'index.html').read_text().replace('<!-- KAIRO_NAV -->', nav)
     head = seo.head('/', 'AI Civilization Simulation with 100 Agents | Emergent Worlds',
-                    'Watch 100 AI agents build a civilization in real time. Explore their memories, relationships, inventions and every decision in the live town of Alderfall.')
+                    'Watch 100 AI founders build a civilization in real time. Explore their memories, relationships, inventions and every decision in the live town of Alderfall.')
     write('/', homepage.replace('<!-- SEO_HEAD -->', head))
     footer = homepage[homepage.index('<footer>'):homepage.index('</footer>') + len('</footer>')]
     build_live(target, write, nav)

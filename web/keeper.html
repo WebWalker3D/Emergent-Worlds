@@ -88,7 +88,7 @@ label,.caption{display:block;margin:17px 0 7px;font-weight:550}
 #notice{font-size:14px;margin:18px 0 0;color:var(--green);overflow-wrap:anywhere}
 #notice.warn{color:var(--red)}
 #notice:empty{display:none}
-#ledger .tabs{border:0}
+#ledger .tabs{border:0;flex-wrap:wrap}
 #ledger .tabs button{padding:5px 10px;white-space:nowrap;font-size:12px}
 .entry{display:grid;grid-template-columns:1.1fr 1fr 1.4fr 88px;gap:14px;align-items:center;margin:0 21px;padding:14px 0}
 .entry+.entry{border-top:1px solid var(--line)}
@@ -98,6 +98,7 @@ label,.caption{display:block;margin:17px 0 7px;font-weight:550}
 .status{justify-self:end;font-size:12px;border-radius:5px;padding:3px 9px;font-weight:600}
 .pending{color:var(--gold);background:#403326}
 .applied{background:#1d392f;color:var(--green)}
+.unapplied{background:#462824;color:var(--red)}
 .empty{text-align:center;color:var(--soft);padding:32px 15px;font-size:14px}
 #locked{max-width:460px;margin:12vh auto;text-align:center;padding:32px}
 #locked h1{margin:15px 0;font-size:30px}
@@ -182,7 +183,7 @@ dialog button{padding:12px 17px}
               <button type="button" data-scope="personal" aria-pressed="false">Resident</button>
             </div>
             <div id="choose" hidden>
-              <label for="person">Resident</label>
+              <label for="person">Living resident</label>
               <select id="person"></select>
             </div>
             <div class="inputs">
@@ -194,7 +195,7 @@ dialog button{padding:12px 17px}
               <button type="button" data-value="1">1</button><button type="button" data-value="10">10</button>
               <button type="button" data-value="50">50</button><button type="button" data-value="100">100</button>
             </div>
-            <p class="hint">Grants arrive after the next turn settles, before residents decide again. Any amount above storage capacity is discarded.</p>
+            <p class="hint">Grants arrive after the next turn settles. Any amount above storage capacity is discarded. If the recipient dies before delivery, the grant stays unapplied.</p>
             <button class="primary" type="submit">Review grant <span data-icon="next"></span></button>
           </fieldset>
           <button class="primary" id="resume" type="button" hidden>Check interrupted grant</button>
@@ -213,6 +214,7 @@ dialog button{padding:12px 17px}
           <button data-filter="all" aria-pressed="true">All</button>
           <button data-filter="pending" aria-pressed="false">Pending</button>
           <button data-filter="applied" aria-pressed="false">Applied</button>
+          <button data-filter="unapplied" aria-pressed="false">Unapplied</button>
         </div>
       </div>
       <div id="history"></div>
@@ -392,29 +394,30 @@ dialog button{padding:12px 17px}
   $('#resource').onchange=showStores;
 
   function showReceipt(g) {
-    const result=g.status==='pending'?'Queued for the next settlement.':
+    const result=g.status==='unapplied'?g.detail:g.status==='pending'?'Queued for the next settlement.':
       number(g.applied)+' added on turn '+number(g.tick)+(g.overflow?' · '+number(g.overflow)+' discarded.':'.');
-    message('Grant #'+g.id+' · '+number(g.amount)+' '+label(g.pid,g.resource)+' for '+recipient(g.pid)+' · '+result);
+    message('Grant #'+g.id+' · '+number(g.amount)+' '+label(g.pid,g.resource)+' for '+recipient(g.pid)+' · '+result,g.status==='unapplied');
   }
   function updateHistory() {
     const count=state.gifts.filter(g=>g.status==='pending').length;
     text('[data-filter=pending]','Pending'+(count?' · '+count:''));
     each('[data-filter]',b=>b.setAttribute('aria-pressed',b.dataset.filter===filter));
     const rows=state.gifts.filter(g=>filter==='all'||g.status===filter).map(g=>{
-      const waiting=g.status==='pending';
+      const waiting=g.status==='pending', missed=g.status==='unapplied';
       const el=make('div',null,'entry');
       const quantity=make('div');
-      quantity.append(make('b','+'+number(g.amount)+' '+label(g.pid,g.resource)),
-        make('small','#'+g.id+' · Requested after turn '+number(g.requested_tick)));
+      quantity.append(make('b',(missed?'':'+')+number(g.amount)+' '+label(g.pid,g.resource)),
+        make('small','#'+g.id+(g.source==='gods'?' · From the gods':'')+' · Requested after turn '+number(g.requested_tick)));
       const detail=make('div',null,'outcome');
       if(waiting) detail.append(make('small','Queued for the next settlement'));
+      else if(missed) detail.append(make('small','Turn '+number(g.tick)+' · '+g.detail));
       else {
         detail.append(make('b',number(g.before)+' → '+number(g.after)),
           make('small','Turn '+number(g.tick)+' · '+number(g.applied)+' added'+
             (g.overflow?' · '+number(g.overflow)+' discarded':'')));
       }
       el.append(quantity,make('div',recipient(g.pid),'recipient'),detail,
-        make('span',waiting?'Pending':'Applied','status '+(waiting?'pending':'applied')));
+        make('span',waiting?'Pending':missed?'Unapplied':'Applied','status '+g.status));
       return el;
     });
     if (!rows.length) rows.push(make('p',filter==='all'?'No grants yet. Confirm a grant to see its status here.':'No '+filter+' grants.','empty'));
@@ -440,18 +443,24 @@ dialog button{padding:12px 17px}
       $('#connection').className='live';
       const order=[...state.people].sort((a,b)=>a.name.localeCompare(b.name));
       const list=JSON.stringify(order.map(p=>[p.id,p.name]));
+      const lostRecipient=!shared&&!person(pid());
       if (list!==personList) {
         const old=$('#person').value;
         $('#person').replaceChildren(...order.map(p=>new Option(p.name+' · #'+p.id,p.id)));
-        if(old) $('#person').value=old;
+        if(old&&person(Number(old))) $('#person').value=old;
+        $('[data-scope=personal]').disabled=!order.length;
         personList=list;
       }
       $('#locked').hidden=true;
       $('#console').hidden=false;
-      if(first) scope('shared'); else showStores();
+      if(first||lostRecipient) scope('shared'); else showStores();
       updateHistory();
       const receipt=state.gifts.find(g=>g.id===lastGrant);
       if(receipt) showReceipt(receipt);
+      if(lostRecipient&&!pending) {
+        if(modal.open) modal.close();
+        if(!receipt) message('The selected resident has died. Choose another recipient.',true);
+      }
       if(pending) message('A previous grant has no receipt yet. Check it before making another grant.',true);
     } catch {
       if (revision!==current) return;
@@ -471,11 +480,12 @@ dialog button{padding:12px 17px}
     text('#review',pending?'Check interrupted grant':'Review grant');
     text('#to',recipient(draft.pid));
     text('#quantity','+'+number(draft.amount)+' '+label(draft.pid,draft.resource));
-    text('#balance',number(value)+' / '+number(cap));
+    const unavailable=draft.pid!=null&&!person(draft.pid);
+    text('#balance',unavailable?'No longer living':number(value)+' / '+number(cap));
     text('#terms',pending?'Retrying sends the same request. If the original arrived, you’ll get its receipt without adding a second grant.':
       'This queues one grant for the next turn boundary. Any excess will be discarded. The result appears in the world history.');
     const over=Math.max(0,value+draft.amount-cap);
-    text('#messages',over?'At the current balance, '+number(over)+' would exceed capacity. Balances can change before delivery.':'');
+    text('#messages',over&&!unavailable?'At the current balance, '+number(over)+' would exceed capacity. Balances can change before delivery.':'');
     text('#confirm',pending?'Retry same grant':'Confirm grant');
     modal.showModal();
   }

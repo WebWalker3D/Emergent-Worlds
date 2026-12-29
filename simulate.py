@@ -13,6 +13,7 @@ import archive as store
 import society
 import naming
 import gifts
+import survival
 
 PARALLEL = max(1, min(16, int(os.environ.get('EW_PARALLEL','16'))))
 ENDPOINT = f"http://127.0.0.1:{int(os.environ.get('EW_MODEL_PORT','17880'))}/completion"
@@ -37,8 +38,13 @@ def prepare(world, people, p, memories, attempt, public_gifts=""):
         text.insert(2,'Previous names: '+', '.join(p['former_names'][-3:]))
     if public_gifts:
         text.insert(-1, public_gifts)
+    if 'life' in world:
+        text.insert(3, survival.context(world, people, p))
     text.extend(f"T{m['tick']} {m['memory']}" for m in memories)
     text += ['Available actions:'] + [f"{k}: {choices[k]}" for k in keys]
+    if 'life' in world:
+        text.append("Only the selected action has physical effects. Words cannot transfer supplies, "
+                    "create a meal or do work. Choose based on your current situation.")
     if 'rename' in choices or 'propose' in choices:
         text.append('Naming is optional. Only if choosing rename or propose, put ONLY the new name in speech (1–4 words, 2–32 letters/spaces), and explain why in reason.')
     if 'civ' in world:
@@ -111,8 +117,9 @@ def heartbeat(db, note):
     db.execute('INSERT OR REPLACE INTO health VALUES(1,?,?)', (time.time(), note))
 
 
-def broadcast(db, tick, active, choices):
-    payload = dict(tick=tick, parallel=PARALLEL, slots=list(active.values()), ready=len(choices), ts=time.time())
+def broadcast(db, tick, active, choices, total=100):
+    payload = dict(tick=tick, parallel=PARALLEL, slots=list(active.values()), ready=len(choices),
+                   total=total, ts=time.time())
     db.execute('INSERT OR REPLACE INTO broadcast VALUES(1,?)', (store.pack(payload),))
 
 
@@ -120,6 +127,13 @@ def turn(db, pool):
     world = store.latest(db)
     people = store.residents(db, world['tick'])
     tick = world['tick'] + 1
+    if not people:
+        # Keep the archive and observer available without inventing more turns.
+        with db:
+            heartbeat(db, 'No living residents · history preserved')
+            broadcast(db, tick, {}, {}, 0)
+        return None
+    activating = 'life' not in world
     received = {}
     for receipt in gifts.at_turn(db, world['tick']):
         if receipt['pid'] is None and receipt['applied']:
@@ -167,18 +181,22 @@ def turn(db, pool):
                         disconnected = True
             if disconnected:
                 waiting.clear()
-            broadcast(db, tick, active, choices)
+            broadcast(db, tick, active, choices, len(people))
     if len(choices) != len(people):
         return False
     audit = {}
-    effects, events, links = society.resolve(world, people, {i: d for i, (_, d) in choices.items()}, audit, enable=True, registry=True, expansion=True)
+    effects, events, links = society.resolve(
+        world, people, {i: d for i, (_, d) in choices.items()}, audit,
+        enable=True, registry=True, expansion=True, survival=activating)
     assert world['tick'] == tick
     with db:
         receipts = gifts.apply(db, world, people, events)
+        if activating:
+            gifts.announce(db, world, events)
         gifts.remember(receipts, effects)
         store.save(db, world, people, choices, effects, events, links, audit)
         heartbeat(db, 'Settled')
-        broadcast(db, tick+1, {}, {})
+        broadcast(db, tick+1, {}, {}, sum(not p.get("died") for p in people))
     print('Settled turn', tick, events, flush=True)
     return True
 
@@ -210,7 +228,9 @@ def main():
                 with db:
                     heartbeat(db, 'Paused · low disk space')
                 time.sleep(30)
-            elif turn(db, pool):
+            elif (settled := turn(db, pool)) is None:
+                time.sleep(30)
+            elif settled:
                 delay = 5
                 time.sleep(4)
             else:

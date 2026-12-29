@@ -57,6 +57,7 @@ class GiftTests(unittest.TestCase):
         bad = [
             ("id", "coins", 2, 1), ("id", "energy", 2, None),
             ("id", "wood", 2, 4), ("id", "food", 1, 101),
+            ("id", "food", 1, 2**63), ("id", "food", 1, -1),
             ("id", "food", 1, 0), ("id", "food", 1, True),
             ("id", "food", 1, "3"), ("id", ["food"], 1, 1),
             ("", "food", 1, 1), ("long" * 50, "food", 1, None),
@@ -68,6 +69,117 @@ class GiftTests(unittest.TestCase):
             with self.subTest(params=params), self.assertRaises(ValueError):
                 gifts.enqueue(self.db, *params)
         self.assertEqual(gifts.history(self.db), [])
+
+    def test_schema_upgrade_preserves_old_and_pending_receipts_and_allows_new_ids(self):
+        # Start with the actual first-generation layout and a non-contiguous ID.
+        self.db.executescript("""
+            DROP TABLE gifts;
+            CREATE TABLE gifts(
+                id INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
+                resource TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 1000),
+                pid INTEGER CHECK(pid BETWEEN 1 AND 100), requested_tick INTEGER NOT NULL,
+                tick INTEGER CHECK(tick > requested_tick), prior INTEGER, result INTEGER,
+                credited INTEGER, detail TEXT NOT NULL DEFAULT '',
+                CHECK(credited BETWEEN 0 AND amount AND result = prior + credited));
+            CREATE INDEX gift_turn ON gifts(tick,id);
+            INSERT INTO gifts VALUES(6,'old','food',1,2,0,1,3,4,1,'Original event.');
+            INSERT INTO gifts VALUES(9,'pending','food',1,4,1,NULL,NULL,NULL,NULL,'');
+        """)
+        old = self.db.execute("SELECT * FROM gifts ORDER BY id").fetchall()
+        with self.db:
+            self.db.execute("BEGIN")
+            gifts.initialize(self.db)
+            self.assertTrue(self.db.in_transaction)
+            self.db.rollback()
+        self.assertIn("BETWEEN 1 AND 100)", self.db.execute(
+            "SELECT sql FROM sqlite_master WHERE name='gifts'").fetchone()[0])
+        gifts.initialize(self.db)
+        gifts.initialize(self.db)
+        self.assertEqual(old, self.db.execute("SELECT * FROM gifts ORDER BY id").fetchall())
+        self.assertTrue(self.db.execute("SELECT 1 FROM sqlite_master WHERE name='gift_turn'").fetchone())
+        w, people, events, effects, links, choices = self.boundary()
+        child = dict(people[0], id=193, born=1, name="New resident", energy=10)
+        people.append(child)
+        effects[193] = "Born."
+        with self.db:
+            archive.save(self.db, w, people, choices, effects, events, links)
+            new = gifts.enqueue(self.db, "child", "energy", 30, 193)
+            self.assertEqual(new["id"], 10)
+            self.assertEqual(gifts.enqueue(self.db, "old", "food", 1, 2)["detail"], "Original event.")
+            w["tick"] = 2
+            records = gifts.apply(self.db, w, people, events)
+        self.assertEqual([r["id"] for r in records], [9, 10])
+        self.assertEqual(child["energy"], 40)
+
+    def test_death_prevents_delivery_and_new_grants_but_preserves_retries(self):
+        args = ("personal", "energy", 20, 1)
+        w, people, events, effects, links, choices = self.boundary()
+        people[0].update(died=w["tick"], energy=5)
+        original = deepcopy((w, people, events, effects))
+        with self.db:
+            gifts.enqueue(self.db, *args)
+            receipt, = gifts.apply(self.db, w, people, events)
+            gifts.remember([receipt], effects)
+            archive.save(self.db, w, people, choices, effects, events, links)
+        self.assertEqual(receipt["status"], "unapplied")
+        self.assertEqual((receipt["applied"], receipt["overflow"]), (0, 0))
+        self.assertEqual((receipt["before"], receipt["after"]), (None, None))
+        self.assertIn("died", receipt["detail"])
+        self.assertEqual((w, people, effects), (original[0], original[1], original[3]))
+        self.assertEqual(events, original[2] + [receipt["detail"]])
+        with self.db:
+            self.assertEqual(gifts.enqueue(self.db, *args), receipt)
+        with self.assertRaisesRegex(ValueError, "living"), self.db:
+            gifts.enqueue(self.db, "new", "food", 1, 1)
+        self.assertEqual(gifts.history(self.db), [receipt])
+        for roster in [people, people[1:]]:
+            replay_events = original[2].copy()
+            self.assertEqual(gifts.replay(self.db, w, roster, replay_events), [receipt])
+            self.assertEqual(replay_events, events)
+        people[0].pop("died")
+        with self.assertRaisesRegex(ValueError, "reproduce"):
+            gifts.replay(self.db, w, people, [])
+
+    def test_emergency_source_redaction_replay_and_announcement_use_actual_credit(self):
+        prefix = "gods.emergency.food.example."
+        world = dict(tick=1, food=50, pantry_capacity=650, life={})
+        events = []
+        with self.db:
+            pending = gifts.enqueue(self.db, prefix+"private-a", "food", 700)
+            self.assertEqual(pending["source"], "gods")
+            gifts.announce(self.db, world, events)
+            self.assertEqual((world["life"], events), ({}, []))
+            first, = gifts.apply(self.db, world, [], events)
+            gifts.enqueue(self.db, prefix+"private-b", "food", 400)
+            gifts.enqueue(self.db, "ordinary", "food", 20)
+            world.update(tick=2, food=0)
+            second, ordinary = gifts.apply(self.db, world, [], events)
+            gifts.enqueue(self.db, prefix+"private-c", "food", 30)
+        with closing(sqlite3.connect(f"{self.path.as_uri()}?mode=ro", uri=True)) as db:
+            records = gifts.history(db)
+            self.assertEqual([g["source"] for g in records], ["gods", "owner", "gods", "gods"])
+            self.assertEqual(gifts.at_turn(db, 1), [first])
+            replay = dict(tick=1, food=50, pantry_capacity=650, life={})
+            prior_events = []
+            self.assertEqual(gifts.replay(db, replay, [], prior_events), [first])
+            self.assertEqual(prior_events, ["Owner gift #1 added 600 food to the pantry. 100 exceeded capacity."])
+            gifts.announce(db, replay, prior_events)
+            self.assertIn("600 emergency food", replay["life"]["aid"])
+            self.assertNotIn("#2", replay["life"]["aid"])
+            replay.update(tick=2, food=0, life={})
+            self.assertEqual(gifts.replay(db, replay, [], []), [second, ordinary])
+            gifts.announce(db, world, events)
+            gifts.announce(db, world, events)
+            gifts.announce(db, replay, [])
+            self.assertEqual(world, replay)
+            self.assertEqual(world["food"], 420)
+            aid = world["life"]["aid"]
+            self.assertIn("The gods gifted 1000 emergency food", aid)
+            self.assertIn("#1 added 600 on turn 1", aid)
+            self.assertIn("#2 added 400 on turn 2", aid)
+            self.assertEqual(events.count(aid), 1)
+            self.assertNotIn(prefix, json.dumps([pending, records, world, events]))
+            self.assertEqual(db.total_changes, 0)
 
     def test_retry_before_and_after_settlement_and_private_key_redaction(self):
         intent = ("private-key_1.2:3", "wood", 17)

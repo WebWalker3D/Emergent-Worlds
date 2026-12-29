@@ -41,13 +41,27 @@ def period(db, tick):
 def overview(db):
     world = store.latest(db)
     tick = world['tick']
-    people = []
+    def resident(r):
+        return dict(store.unpack(r['state']), action=r['action'], effect=r['effect'])
+
+    people, deceased = [], []
     for r in db.execute('SELECT * FROM frames WHERE tick=? ORDER BY pid', (tick,)):
-        people.append(dict(store.unpack(r['state']), action=r['action'], effect=r['effect']))
+        p = resident(r)
+        if p.get('died') is None:
+            people.append(p)
+    # The memorial indexes final frames, avoiding a scan of the entire archive.
+    memorial = world.get('life', {}).get('memorial', {})
+    for pid, died in sorted(memorial.items(), key=lambda item: (-item[1], int(item[0]))):
+        row = db.execute("SELECT state,action,effect FROM frames WHERE tick=? AND pid=?",
+                         (died, int(pid))).fetchone()
+        if row is not None:
+            deceased.append(resident(row))
     people_by_id = {p['id']: p for p in people}
     count = 0
     for r in db.execute("SELECT pid,status,decision FROM attempts WHERE tick=? ORDER BY id", (tick+1,)):
-        who = people_by_id[r['pid']]
+        who = people_by_id.get(r['pid'])
+        if who is None:
+            continue
         who['status'] = r['status']
         if r['status'] == 'accepted':
             count += 1
@@ -63,7 +77,7 @@ def overview(db):
     if 'civ' in world:
         development = dict(eras=progress.ERAS,catalog=progress.CATALOG,
                            pressure=progress.pressure(world), prices=[progress.price(progress.costs(i)) for i in range(6)])
-    return dict(world=world, people=people, development=development, feed=feed, progress=count, model=store.MODEL,
+    return dict(world=world, people=people, deceased=deceased, development=development, feed=feed, progress=count, model=store.MODEL,
                 now=time.time(), health=dict(health) if health else None, history=history[::-1],
                 events=period(db, tick)['events'], gifts=gifts.history(db, limit=5))
 

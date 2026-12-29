@@ -10,6 +10,7 @@ import re
 import progress
 import naming
 import frontier
+import survival as life
 
 PLACES = ["Orchards", "Woodlands", "Quarry", "Market", "Commons", "Harbor"]
 PHASES = ("Morning", "Afternoon", "Evening", "Night")
@@ -115,14 +116,17 @@ def genesis():
 
 
 def _rest(w,p):
-    return 42 + min(30, w["projects"]["Bathhouse"]["level"] * 2) + (frontier.rest_bonus(w,p) if "lands" in w else 0)
+    recovery = 42 + min(30, w["projects"]["Bathhouse"]["level"] * 2)
+    if "lands" in w:
+        recovery += frontier.rest_bonus(w, p)
+    return recovery - 8 * life.impairment(p)
 
 
 def _choices(w, people, p):
     """Return descriptions and bindings, independent of list order and wall time."""
     pid = p["id"]
     rng = random.Random(8913 * w["tick"] + pid)
-    skill = ROLES[p["role"]]
+    skill = ROLES.get(p["role"])
     nearby = sorted((q for q in people if q["place"] == p["place"] and q.get("town")==p.get("town") and q["id"] != pid),
                     key=lambda q: q["id"])
     rng.shuffle(nearby)
@@ -142,7 +146,7 @@ def _choices(w, people, p):
             bonus = 2 if (action=="log" and "mill" in tech) or (action=="mine" and "rail" in tech) else 0
             if "lands" in w:
                 bonus+=frontier.tool_bonus(p,action)
-            units = min(w["stocks"][place], base + bonus + int(skill == action) * 2)
+            units = min(w["stocks"][place], base + bonus + int(skill == action) * 2 - life.impairment(p))
             if item == "food":
                 tax = min(POLICIES[w["policy"]], units - 1)
                 gain = f"{units} food ({tax} public)"
@@ -166,6 +170,8 @@ def _choices(w, people, p):
         contact = rng.choice(known) if known and rng.random() < .6 else nearby[0]
         result["talk"] = (f"Speak to {identify(contact)}, {contact['role']}", contact["id"])
         needy = min(nearby, key=lambda q: q["food"])
+        if "life" in w and p["children"]:
+            needy = min(nearby, key=lambda q: (q["food"], q["id"] not in p["children"]))
         if p["food"] >= 2 and needy["food"] < p["food"]:
             result["share"] = (f"Give 1 food to {identify(needy)}, has {needy['food']}", needy["id"])
         supplier = max(nearby, key=lambda q: q["food"])
@@ -199,6 +205,8 @@ def _choices(w, people, p):
             result["visit"] = (f"Meet neighbors at {place}", place)
     if "names" in w:
         result.update(naming.options(w,people,p))
+    if "life" in w:
+        result = life.choices(w, people, p, result)
     keys = list(result)
     rng.shuffle(keys)
     return {key: result[key] for key in keys}
@@ -238,7 +246,7 @@ def _bond(person, partner, change):
 
 def _interaction(rng, a, b, action, speech):
     """Exchange resources or words; return an event visible to both parties."""
-    skill = ROLES[a["role"]]
+    skill = ROLES.get(a["role"])
     if action == "talk":
         detail = "spoke to"
         changes = (3, 6 if skill == "talk" else 3)
@@ -301,7 +309,7 @@ def _labor(w, p, action, target, events):
         place, item, base = GATHER[action]
         p["place"] = place
         bonus = 2 if (action=="log" and "mill" in known) or (action=="mine" and "rail" in known) else 0
-        gain = min(w["stocks"][place], base + bonus + 2 * specialist + tool)
+        gain = min(w["stocks"][place], base + bonus + 2 * specialist + tool - life.impairment(p))
         if item != "food":
             gain = min(gain, 1000 - w[item])
         if gain == 0:
@@ -413,13 +421,14 @@ def _ledger(w, p, partner):
     return out
 
 
-def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False):
+def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False, survival=False):
     """Apply exactly one complete turn, returning effects, public events, links.
 
     Input must contain an allowed action for every resident. This preflight
     happens before mutating any state, so invalid model output can be retried.
     """
     w = world
+    # "survival" is an opt-in boundary flag so old turns still replay unchanged.
     by_id = {p["id"]: p for p in people}
     if set(by_id) != set(decisions):
         raise ValueError("Expected one decision per person")
@@ -436,6 +445,9 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     rng.shuffle(order)
     messages = {pid: [] for pid in by_id}
     events, links = [], []
+    babies = []
+    if "life" in w:
+        w["life"]["gathered"] = 0
     counts = {}
     for rank, p in enumerate(order, start=1):
         pid = p["id"]
@@ -447,8 +459,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         counts[action] = counts.get(action, 0) + 1
         if action in naming.ACTIONS:
             result = ""
+        elif action in life.ACTIONS:
+            result = life.act(w, people, p, action, target, babies, events, messages, links)
         elif action in frontier.ACTIONS:
-            result = frontier.act(w, people, p, action, target, events)
+            result = frontier.act(w, people + babies, p, action, target, events)
         elif action in progress.ACTIONS:
             result = progress.act(w,p,action,target,events)
         elif action in GATHER or action == "build":
@@ -486,6 +500,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             audit[pid] = dict(rank=rank, seed=930001+w["tick"], target=target,
                               changes={k: [v, settled[k]] for k, v in original.items()
                                        if v != settled[k]})
+            if "life" in w:
+                audit[pid]["total"] = len(order)
 
     # All collected and donated rations are available before anyone eats.
     for p in order:
@@ -496,11 +512,14 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             messages[p["id"]].append(f"Sent {extra} surplus to the pantry.")
     helped = hungry = 0
     for p in order:
+        source = None
         if p["food"] > 0:
             p["food"] -= 1
+            source = "personal"
             messages[p["id"]].append("Ate 1 ration.")
         elif w["food"] > 0:
             helped += 1
+            source = "pantry"
             w["food"] -= 1
             messages[p["id"]].append("Ate from the pantry.")
         else:
@@ -508,6 +527,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             loss = min(12, p["energy"])
             p["energy"] -= loss
             messages[p["id"]].append(f"No meal. Lost {loss} energy.")
+        if "life" in w:
+            life.meal(p, source, messages)
     if hungry:
         events.append(f"The pantry ran dry. {hungry} residents missed a meal.")
     elif helped:
@@ -528,7 +549,9 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         for item in links:
             item["detail"] = naming.display(w,item["detail"])
         events[:] = [naming.display(w,event) for event in events]
-        naming.settle(w,people,decisions,bindings,messages,events,audit)
+        naming.settle(w,people + babies,decisions,bindings,messages,events,audit)
+    if "life" in w:
+        life.finish(w, people, babies, messages, events, links, hungry)
     _advance(w, rng, events)
     if enable and "civ" not in w:
         progress.begin(w,people,events)
@@ -536,5 +559,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         frontier.begin(w,people)
     if registry and "names" not in w:
         naming.begin(w,people)
+    if survival and "life" not in w:
+        life.begin(w, people, events)
+        w["life"]["missed"] = hungry
+        if "civ" in w:
+            w["civ"]["missed"] = hungry
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}
     return effects, events, links

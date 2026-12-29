@@ -26,7 +26,7 @@ class BootstrapTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(temp.name).resolve()
         self.url = "https://example.invalid/model"
         self.file = self.root / "model.gguf"
         self.part = self.root / "model.gguf.part"

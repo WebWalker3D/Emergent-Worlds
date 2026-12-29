@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import archive as store
 import progress
+import gifts
 
 WEB = Path(__file__).with_name('web')
 FILES = {'index.html', 'app.js', 'map.js', 'atlas.js', 'portraits.js', 'style.css', 'mark.svg', 'icons.js'}
@@ -64,7 +65,7 @@ def overview(db):
                            pressure=progress.pressure(world), prices=[progress.price(progress.costs(i)) for i in range(6)])
     return dict(world=world, people=people, development=development, feed=feed, progress=count, model=store.MODEL,
                 now=time.time(), health=dict(health) if health else None, history=history[::-1],
-                events=period(db, tick)['events'])
+                events=period(db, tick)['events'], gifts=gifts.history(db, limit=5))
 
 
 def query(db, route, args):
@@ -80,6 +81,9 @@ def query(db, route, args):
     before = number('before', 10**13)
     if route == '/api/world':
         return overview(db)
+    if route == '/api/gifts':
+        rows = gifts.history(db, limit=41, before=before)
+        return dict(rows=rows[:40], more=len(rows)>40)
     if route == '/api/names':
         key = args.get('key',[''])[0]
         rows = db.execute("SELECT id,data FROM names WHERE id<? " +
@@ -116,7 +120,7 @@ def query(db, route, args):
                    AND status='accepted' ORDER BY tick""", (pid,tick,tick+48))
                 if any(m['tick']==tick for m in store.unpack(r['request'])['memories'])]
             return dict(before=pre, after=post, attempts=calls, start=period(db,tick-1), end=period(db,tick),
-                        recalled=recalled,
+                        recalled=recalled, gifts=gifts.at_turn(db,tick,pid),
                         ledger=store.unpack(ledger[0]) if ledger else None)
     if route == '/api/log':
         clauses, values = ['a.id < ?'], [before]

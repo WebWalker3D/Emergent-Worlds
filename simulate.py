@@ -12,6 +12,7 @@ from urllib.error import HTTPError
 import archive as store
 import society
 import naming
+import gifts
 
 PARALLEL = max(1, min(16, int(os.environ.get('EW_PARALLEL','16'))))
 ENDPOINT = f"http://127.0.0.1:{int(os.environ.get('EW_MODEL_PORT','17880'))}/completion"
@@ -19,7 +20,7 @@ SYSTEM = """You are one person in Alderfall. Choose your own next action. Other 
 Return a JSON object. action: one available key. reason: one fresh first-person sentence explaining your choice in today's conditions, 20 words max. speech: for talk or seek, say something specific to the listed partner, 12 words max. Never address someone else. Use "" when working alone. belief and motivation: each "" to keep it, or one short replacement sentence if experience has genuinely changed it. You decide what matters. All choices are voluntary. You may keep your name, home and goals unchanged. Do not narrate future results."""
 
 
-def prepare(world, people, p, memories, attempt):
+def prepare(world, people, p, memories, attempt, public_gifts=""):
     if attempt >= 2:
         memories = memories[:1]
     choices = society.options(world, people, p)
@@ -34,6 +35,8 @@ def prepare(world, people, p, memories, attempt):
     text=[naming.display(world,line) for line in text]
     if p.get('former_names'):
         text.insert(2,'Previous names: '+', '.join(p['former_names'][-3:]))
+    if public_gifts:
+        text.insert(-1, public_gifts)
     text.extend(f"T{m['tick']} {m['memory']}" for m in memories)
     text += ['Available actions:'] + [f"{k}: {choices[k]}" for k in keys]
     if 'rename' in choices or 'propose' in choices:
@@ -117,6 +120,13 @@ def turn(db, pool):
     world = store.latest(db)
     people = store.residents(db, world['tick'])
     tick = world['tick'] + 1
+    received = {}
+    for receipt in gifts.at_turn(db, world['tick']):
+        if receipt['pid'] is None and receipt['applied']:
+            name = gifts.RESOURCES[receipt['resource']].lower()
+            received[name] = received.get(name, 0) + receipt['applied']
+    notice = ("At the last turn boundary, outside gifts added to public stores: " +
+              ", ".join(f"{n} {key}" for key, n in received.items())) if received else ""
     choices = {r['pid']: (r['id'], store.unpack(r['decision'])) for r in db.execute(
         "SELECT pid,id,decision FROM attempts WHERE tick=? AND status='accepted'", (tick,))}
     waiting = [p for p in people if p['id'] not in choices]
@@ -130,7 +140,7 @@ def turn(db, pool):
                 p = waiting.pop()
                 pid = p['id']
                 tries = db.execute('SELECT COUNT(*) FROM attempts WHERE tick=? AND pid=?', (tick, pid)).fetchone()[0]
-                request = prepare(world, people, p, store.recall(db, tick, pid), tries)
+                request = prepare(world, people, p, store.recall(db, tick, pid), tries, notice)
                 aid = db.execute("INSERT INTO attempts(tick,pid,started,status,request) VALUES(?,?,?,'running',?)",
                                  (tick, pid, time.time(), store.pack(request))).lastrowid
                 free = set(range(PARALLEL)) - {v['slot'] for v in active.values()}
@@ -164,6 +174,8 @@ def turn(db, pool):
     effects, events, links = society.resolve(world, people, {i: d for i, (_, d) in choices.items()}, audit, enable=True, registry=True, expansion=True)
     assert world['tick'] == tick
     with db:
+        receipts = gifts.apply(db, world, people, events)
+        gifts.remember(receipts, effects)
         store.save(db, world, people, choices, effects, events, links, audit)
         heartbeat(db, 'Settled')
         broadcast(db, tick+1, {}, {})

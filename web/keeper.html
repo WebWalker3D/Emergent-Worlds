@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Alderfall · Private grants</title>
+<script>
+(() => {
+  const incoming = new URLSearchParams(location.hash.slice(1)).get('key');
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (incoming) {
+    try { sessionStorage.setItem('keeper.token', incoming); } catch {}
+  }
+})();
+</script>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0e1219; --panel:#171d27; --line:#2c3542; --text:#f4f2ed;
+  --soft:#a9b6c9; --gold:#f1ca85; --green:#79daac; --red:#ffaf9b;
+  font:14px/1.5 "Inter","Open Sans",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:var(--bg);color:var(--text)
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,input,select,.tabs{border:1px solid #374355;border-radius:9px;background:#111720}
+input,select{display:block;width:100%;padding:11px 12px}
+button,select{cursor:pointer}
+button{padding:9px 14px;font-weight:600}
+button:disabled{cursor:default;opacity:.52}
+button:enabled:hover{filter:brightness(1.17);border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+svg{flex:none;vertical-align:middle}
+.shell{width:min(1040px,92%);margin:auto}
+header{background:#131822;border-bottom:1px solid var(--line)}
+.row,h2,.brand,.link,.primary,#connection{display:flex;align-items:center;gap:10px}
+.spread{justify-content:space-between;flex-wrap:wrap}
+header .shell{height:72px}
+.brand{font:bold 28px Georgia,"Liberation Serif",serif;letter-spacing:-.8px;color:#f8e6c3}
+#name{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge,.link,small,.soft,.hint{color:var(--soft);font-size:13px}
+.badge{display:flex;align-items:center;gap:7px}
+.link{background:none;gap:6px;padding:7px 12px;font-weight:500}
+main.shell{padding:30px 0 20px}
+footer.shell{text-align:center;padding:0 0 22px}
+footer a{color:var(--soft);font-size:12px;text-decoration:none}
+footer a:hover{color:var(--gold);text-decoration:underline}
+h1{font:normal 36px/1.2 Georgia,"Liberation Serif",serif;letter-spacing:-1px;color:#faf4e8}
+h2{font-size:17px;font-weight:600;letter-spacing:-.3px}
+h2 svg,.gold{color:var(--gold)}
+#connection{font-size:13px;color:var(--soft)}
+#connection:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #b5c9f216}
+#connection.live{color:var(--green)}
+#connection.error,.error{color:var(--red)}
+#date{margin-top:6px;color:var(--soft)}
+.card,dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text)}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 18px}
+.card{min-width:0;overflow:hidden}
+.heading{padding:17px 21px;border-bottom:1px solid var(--line);min-height:61px}
+.pad{padding:20px 21px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+label,.caption{display:block;margin:17px 0 7px;font-weight:550}
+.caption{margin-top:0}
+.tabs{display:flex;padding:3px;gap:3px}
+.tabs button{flex:1;font-size:13px;font-weight:550;border-color:transparent;background:none;color:var(--soft);padding:8px;border-radius:6px}
+.tabs button[aria-pressed=true]{color:var(--gold);background:#383027;border-color:#624d30}
+.inputs{display:grid;grid-template-columns:1.25fr 1fr;gap:13px}
+.presets{display:flex;gap:8px;margin-top:10px}
+.presets button{flex:1;padding:5px 8px;background:#202936;color:#dae1ec;font-size:13px;font-weight:500}
+.hint{margin:16px 0;line-height:1.55}
+.primary{justify-content:center;width:100%;padding:12px 16px;background:#f0c982;color:#261d10;border-color:#f6d998}
+#stores{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:18px}
+.stock{text-align:left;font-weight:400;padding:13px 14px;background:#131a24;min-width:0;border-color:#2d3847}
+.stock[aria-pressed=true]{background:#2e2922;border-color:#b08c50}
+.stock .row{gap:8px;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.stock strong{font-size:22px;font-weight:600;line-height:1.25}
+.stock .amount{margin-top:7px}
+.stock small{font-size:12px;margin-left:5px}
+.stock .bar{height:3px;margin-top:9px;background:#303a47;border-radius:3px;overflow:hidden}
+.bar div{height:100%;background:currentColor}
+#ownerInfo{padding:0 19px 18px;color:var(--soft);overflow-wrap:anywhere}
+#ownerInfo b{color:var(--text)}
+#notice{font-size:14px;margin:18px 0 0;color:var(--green);overflow-wrap:anywhere}
+#notice.warn{color:var(--red)}
+#notice:empty{display:none}
+#ledger .tabs{border:0}
+#ledger .tabs button{padding:5px 10px;white-space:nowrap;font-size:12px}
+.entry{display:grid;grid-template-columns:1.1fr 1fr 1.4fr 88px;gap:14px;align-items:center;margin:0 21px;padding:14px 0}
+.entry+.entry{border-top:1px solid var(--line)}
+.entry div{overflow-wrap:anywhere}
+.entry small{display:block;font-size:12px;margin-top:3px}
+.entry b{font-weight:600}
+.status{justify-self:end;font-size:12px;border-radius:5px;padding:3px 9px;font-weight:600}
+.pending{color:var(--gold);background:#403326}
+.applied{background:#1d392f;color:var(--green)}
+.empty{text-align:center;color:var(--soft);padding:32px 15px;font-size:14px}
+#locked{max-width:460px;margin:12vh auto;text-align:center;padding:32px}
+#locked h1{margin:15px 0;font-size:30px}
+#locked p{margin-bottom:18px;color:var(--soft)}
+#messages{margin:14px 0 0;overflow-wrap:anywhere}
+#messages:empty{display:none}
+dialog{width:min(440px,92vw);padding:25px}
+dialog::backdrop{background:#050912cc;backdrop-filter:blur(3px)}
+dialog h2{font-size:21px}
+dl{margin:18px 0;border-block:1px solid var(--line);padding:12px 0}
+dt{color:var(--soft)}
+dl div{display:flex;justify-content:space-between;gap:18px;padding:5px 0}
+dd{margin:0;overflow-wrap:anywhere;text-align:right;font-weight:600}
+dialog .row{margin-top:21px}
+dialog .primary{flex:1}
+dialog button{padding:12px 17px}
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr;gap:14px}
+  .shell{width:min(530px,92%)}
+  header .shell{height:62px}
+  .brand{font-size:22px;gap:7px}.brand svg{width:30px}
+  .badge{font-size:12px;gap:5px}
+  h1{font-size:30px}
+  main.shell{padding:21px 0}
+  .pad{padding:16px}
+  .heading{padding:14px 16px;min-height:auto}
+  .entry{grid-template-columns:1fr auto;gap:6px 15px;margin:0 16px}
+  .entry .status{grid-area:1/2}.entry .recipient{grid-column:1/3}
+  .entry .outcome{grid-column:1/3}
+  .entry small{display:inline;margin-left:7px}
+  #stores{padding:14px}
+  input,select{font-size:16px}
+}
+@media(max-width:430px){
+  #name{max-width:33vw}
+  .badge span{display:none}
+  #connection{font-size:12px}
+  .stock{padding:12px}
+  #ledger .tabs{width:100%}
+  .inputs{grid-template-columns:1.25fr 1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell row spread">
+    <div class="brand">
+      <svg width="37" height="37" viewBox="0 0 36 36" fill="#f2cd83" shape-rendering="crispEdges" aria-hidden="true">
+        <path d="M17 1h2v3h10l-3 3 3 3H19v3h4v4h2v-5h3v3h3v-3h3v9h-2v9h2v3H2v-3h2v-9H2v-9h3v3h3v-3h3v5h2v-4h4z"/>
+        <path fill="#ad8045" d="M2 19h9v2H2zm23 0h9v2h-9zM2 31h32v2H2zM13 17h10v2H13z"/><path fill="#10161c" d="M7 23h2v5H7zm20 0h2v5h-2zm-13 4h2v-2h4v2h2v6h-8zm3-7h2v3h-2z"/>
+      </svg>
+      <span id="name">Alderfall</span>
+    </div>
+    <div class="row">
+      <div class="badge"><span data-icon="lock"></span> Owner only</div>
+      <button id="lock" class="link" hidden>Lock</button>
+    </div>
+  </div>
+</header>
+<main class="shell">
+  <section class="card" id="locked">
+    <span data-icon="lock" class="gold"></span>
+    <h1>Private grants</h1>
+    <p id="access">Checking access…</p>
+    <button id="reconnect" hidden>Try again</button>
+  </section>
+  <div id="console" hidden>
+    <div class="row spread">
+      <h1>Resource grants</h1>
+      <div id="connection" role="status">Connecting</div>
+    </div>
+    <p id="date"></p>
+    <p id="notice" role="status"></p>
+    <div class="layout">
+      <section class="card">
+        <div class="heading"><h2><span data-icon="gift"></span>New grant</h2></div>
+        <form class="pad" id="grant" autocomplete="off">
+          <fieldset disabled>
+            <div id="recipient" class="caption">Recipient</div>
+            <div class="tabs" role="group" aria-labelledby="recipient">
+              <button type="button" data-scope="shared" aria-pressed="true">Settlement</button>
+              <button type="button" data-scope="personal" aria-pressed="false">Resident</button>
+            </div>
+            <div id="choose" hidden>
+              <label for="person">Resident</label>
+              <select id="person"></select>
+            </div>
+            <div class="inputs">
+              <div><label for="resource">Resource</label><select id="resource" required></select></div>
+              <div><label for="amount">Amount</label>
+                <input id="amount" inputmode="numeric" type="number" min="1" max="1000" step="1" placeholder="1–1,000" required></div>
+            </div>
+            <div class="presets" aria-label="Suggested amounts">
+              <button type="button" data-value="1">1</button><button type="button" data-value="10">10</button>
+              <button type="button" data-value="50">50</button><button type="button" data-value="100">100</button>
+            </div>
+            <p class="hint">Grants arrive after the next turn settles, before residents decide again. Any amount above storage capacity is discarded.</p>
+            <button class="primary" type="submit">Review grant <span data-icon="next"></span></button>
+          </fieldset>
+          <button class="primary" id="resume" type="button" hidden>Check interrupted grant</button>
+        </form>
+      </section>
+      <section class="card">
+        <div class="heading row spread"><h2><span data-icon="box"></span><span id="inventory">Shared stores</span></h2><small>Choose a resource</small></div>
+        <div id="stores"></div>
+        <div id="ownerInfo" hidden></div>
+      </section>
+    </div>
+    <section class="card" id="ledger">
+      <div class="heading row spread">
+        <h2><span data-icon="history"></span>Grant history</h2>
+        <div class="tabs" role="group" aria-label="Filter grants">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="pending" aria-pressed="false">Pending</button>
+          <button data-filter="applied" aria-pressed="false">Applied</button>
+        </div>
+      </div>
+      <div id="history"></div>
+    </section>
+  </div>
+</main>
+<footer class="shell">
+  <a href="https://github.com/WebWalker3D/Emergent-Worlds" rel="noreferrer noopener" referrerpolicy="no-referrer" target="_blank">Emergent Worlds by Blaine Bouvier</a>
+</footer>
+<dialog aria-labelledby="review">
+  <h2 id="review">Review grant</h2>
+  <dl>
+    <div><dt>Recipient</dt><dd id="to"></dd></div>
+    <div><dt>Grant</dt><dd class="gold" id="quantity"></dd></div>
+    <div><dt>Current balance</dt><dd id="balance"></dd></div>
+  </dl>
+  <p class="soft" id="terms">This queues a one-time grant. Storage limits apply when the turn settles.</p>
+  <p class="error" id="messages" role="alert"></p>
+  <div class="row"><button id="cancel" autofocus>Cancel</button><button class="primary" id="confirm">Confirm grant</button></div>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const $ = selector => document.querySelector(selector);
+  const each = (selector, fn) => document.querySelectorAll(selector).forEach(fn);
+  const number = n => n.toLocaleString('en-US');
+  const text = (selector, value) => { $(selector).textContent = value; };
+  const make = (tag, value, style) => {
+    const el = document.createElement(tag);
+    if (style) el.className = style;
+    if (value != null) el.textContent = value;
+    return el;
+  };
+  const icons = {
+    lock:'M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
+    gift:'M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C1 9 4-1 9 4l3 4c11 1 8-9 3-4z',
+    next:'M4 12h16 M14 6l6 6-6 6',
+    history:'M3 4v6h6 M4 10a9 9 0 1 1 .7 7 M12 7v6l3 2',
+    box:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7 5l9 5',
+    food:'M3 21L19 5 M15 9c-1-4 1-6 6-6 0 5-2 7-6 6z M11 13q-5-1-2-8 5 3 2 8z M7 17q-5-1-3-7 5 3 3 7z M11 13q1 5 8 2-3-5-8-2z M7 17q1 5 7 3-3-5-7-3z',
+    wood:'M12 2L5 11h3l-5 7h18l-5-7h3z M12 18v4',
+    stone:'M2 19l4-11 7-5 6 4 3 12z M6 8l7 4 6-5 M13 12l3 7',
+    metal:'M2 16l4-7 11-4 5 8-11 6z M6 9l5 10 M7 12l12-4',
+    power:'M13 2L4 14h7l-1 8 10-13h-8z',
+    energy:'M13 2L4 14h7l-1 8 10-13h-8z',
+    parts:'M6 6h12v12H6z M10 10h4v4h-4z M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3M18 9h3m-3 6h3'
+  };
+  function icon(key) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    const path = document.createElementNS(ns, 'path');
+    for (const [k,v] of Object.entries({width:19,height:19,viewBox:'0 0 24 24',
+      stroke:'currentColor',fill:'none','stroke-width':1.7,'stroke-linejoin':'round',
+      'stroke-linecap':'round','aria-hidden':true})) svg.setAttribute(k,v);
+    path.setAttribute('d',icons[key] || icons.box);
+    svg.append(path);
+    return svg;
+  }
+  each('[data-icon]', el=>el.append(icon(el.dataset.icon)));
+
+  const modal = $('dialog');
+  const keyName = 'keeper.token', pendingName = 'keeper.request';
+  let token, pending, draft, state, lastGrant, loading = false, online = false, sending = false;
+  let shared = true, filter = 'all', personList = '', revision = 0;
+  try {
+    token = sessionStorage.getItem(keyName);
+    pending = JSON.parse(sessionStorage.getItem(pendingName) || 'null');
+  } catch {
+    text('#access','Allow session storage, then open the private Gifts.html shortcut.');
+    return;
+  }
+  function lock() {
+    token = null;
+    sessionStorage.removeItem(keyName);
+    location.replace(location.pathname);
+  }
+  $('#lock').onclick = lock;
+  if (!token) {
+    text('#access','Open the current Gifts.html shortcut on this computer to access the owner controls.');
+    return;
+  }
+  $('#lock').hidden = false;
+  async function api(path, payload) {
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),12000);
+    try {
+      const headers = {Authorization:'Bearer ' + token};
+      if (payload) headers['Content-Type'] = 'application/json';
+      const response = await fetch(path,{
+        headers,mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',
+        method:payload?'POST':'GET',body:payload?JSON.stringify(payload):undefined,signal:controller.signal
+      });
+      if (response.status===401 || response.status===403) {
+        lock();
+        throw new Error();
+      }
+      return {ok:response.ok,code:response.status,data:await response.json()};
+    } finally { clearTimeout(timeout); }
+  }
+
+  const person = pid => state.people.find(p=>p.id===pid);
+  const recipient = pid => pid==null?'Shared stores':(person(pid)?.name||'Resident')+' · #'+pid;
+  const label = (pid,k) => (pid==null?state.resources:state.personal)[k] || k;
+  const pid = () => shared ? null : Number($('#person').value);
+  function balance(id,k) {
+    const w = state.world;
+    if (id!=null) return [person(id)?.[k]??0,k==='food'?7:100];
+    if (['power','metal','parts'].includes(k)) return [w.civ?.[k]??0,w.civ?500:0];
+    return [w[k]??0,k==='food'?w.pantry_capacity:1000];
+  }
+  function message(value,error=false) {
+    text('#notice',value);
+    $('#notice').classList.toggle('warn',error);
+  }
+  function enableControls() {
+    $('fieldset').disabled = !online || !!pending || sending;
+    $('#resume').hidden = !pending;
+    $('#resume').disabled = !online || sending;
+    each('.stock',button=>button.disabled=$('fieldset').disabled);
+    $('#confirm').disabled = sending || !online;
+    $('#cancel').disabled = sending;
+    $('#lock').disabled = sending;
+  }
+  function showStores() {
+    const id=pid();
+    const inventory=shared?state.resources:state.personal;
+    text('#inventory',shared?'Shared stores':'Resident inventory');
+    const colors={food:'#edbb6c',wood:'#8dd6a0',stone:'#bbbfed',metal:'#dca782',power:'#ffda78',parts:'#92beeb',energy:'#86d5ba'};
+    const presets=shared?[1,10,50,100]:$('#resource').value==='food'?[1,2,5,7]:[5,10,25,50];
+    each('[data-value]',(el,i)=>{el.dataset.value=presets[i];el.textContent=presets[i];});
+    const selected=document.activeElement.closest('.stock');
+    const tiles=Object.entries(inventory).map(([k,name])=>{
+      const [value,cap]=balance(id,k);
+      const el=make('button',null,'stock');
+      el.dataset.code=k;
+      el.setAttribute('aria-pressed',k===$('#resource').value);
+      const title=make('span',null,'row'), symbol=icon(k);
+      symbol.style.color=colors[k];
+      title.append(symbol,name);
+      const amount=make('div',null,'amount');
+      amount.append(make('strong',number(value)),make('small','/ '+number(cap)));
+      const bar=make('div',null,'bar'), fill=make('div');
+      fill.style.width=(cap?Math.min(100,100*value/cap):0)+'%';
+      fill.style.color=colors[k];
+      bar.append(fill);
+      el.append(title,amount,bar);
+      el.onclick=()=>{
+        $('#resource').value=k;
+        showStores();
+        $('#amount').focus();
+      };
+      return el;
+    });
+    $('#stores').replaceChildren(...tiles);
+    if (selected) tiles.find(el=>el.dataset.code===selected.dataset.code)?.focus({preventScroll:true});
+    $('#ownerInfo').hidden=shared;
+    if (!shared) {
+      const p=person(id);
+      const town=state.world.names?.labels?.[p.town] || p.town;
+      $('#ownerInfo').replaceChildren(make('b',recipient(id)),make('div',[p.role,p.place,town].filter(Boolean).join(' · ')));
+    }
+    enableControls();
+  }
+  function scope(value) {
+    shared=value==='shared';
+    each('[data-scope]',el=>el.setAttribute('aria-pressed',el.dataset.scope===value));
+    $('#choose').hidden=shared;
+    $('#person').disabled=shared;
+    $('#amount').value='';
+    const inventory=shared?state.resources:state.personal;
+    $('#resource').replaceChildren(...Object.entries(inventory).map(([code,name])=>new Option(name,code)));
+    showStores();
+  }
+  each('[data-scope]',b=>b.onclick=()=>scope(b.dataset.scope));
+  each('[data-value]',b=>b.onclick=()=>{ $('#amount').value=b.dataset.value; });
+  $('#person').onchange=showStores;
+  $('#resource').onchange=showStores;
+
+  function showReceipt(g) {
+    const result=g.status==='pending'?'Queued for the next settlement.':
+      number(g.applied)+' added on turn '+number(g.tick)+(g.overflow?' · '+number(g.overflow)+' discarded.':'.');
+    message('Grant #'+g.id+' · '+number(g.amount)+' '+label(g.pid,g.resource)+' for '+recipient(g.pid)+' · '+result);
+  }
+  function updateHistory() {
+    const count=state.gifts.filter(g=>g.status==='pending').length;
+    text('[data-filter=pending]','Pending'+(count?' · '+count:''));
+    each('[data-filter]',b=>b.setAttribute('aria-pressed',b.dataset.filter===filter));
+    const rows=state.gifts.filter(g=>filter==='all'||g.status===filter).map(g=>{
+      const waiting=g.status==='pending';
+      const el=make('div',null,'entry');
+      const quantity=make('div');
+      quantity.append(make('b','+'+number(g.amount)+' '+label(g.pid,g.resource)),
+        make('small','#'+g.id+' · Requested after turn '+number(g.requested_tick)));
+      const detail=make('div',null,'outcome');
+      if(waiting) detail.append(make('small','Queued for the next settlement'));
+      else {
+        detail.append(make('b',number(g.before)+' → '+number(g.after)),
+          make('small','Turn '+number(g.tick)+' · '+number(g.applied)+' added'+
+            (g.overflow?' · '+number(g.overflow)+' discarded':'')));
+      }
+      el.append(quantity,make('div',recipient(g.pid),'recipient'),detail,
+        make('span',waiting?'Pending':'Applied','status '+(waiting?'pending':'applied')));
+      return el;
+    });
+    if (!rows.length) rows.push(make('p',filter==='all'?'No grants yet. Confirm a grant to see its status here.':'No '+filter+' grants.','empty'));
+    $('#history').replaceChildren(...rows);
+  }
+  each('[data-filter]',b=>b.onclick=()=>{filter=b.dataset.filter;updateHistory();});
+
+  async function refresh() {
+    if (loading || sending || !token) return;
+    loading=true;
+    const current=++revision;
+    try {
+      const result=await api('/api/status');
+      if (revision!==current) return;
+      if (!result.ok) throw new Error();
+      const first=!state;
+      state=result.data;
+      online=true;
+      const w=state.world;
+      text('#name',w.names?.labels?.Alderfall||'Alderfall');
+      text('#date','Day '+number(w.day)+' · '+w.season+' · '+w.phase+' · Turn '+number(w.tick)+' settled');
+      text('#connection','Connected');
+      $('#connection').className='live';
+      const order=[...state.people].sort((a,b)=>a.name.localeCompare(b.name));
+      const list=JSON.stringify(order.map(p=>[p.id,p.name]));
+      if (list!==personList) {
+        const old=$('#person').value;
+        $('#person').replaceChildren(...order.map(p=>new Option(p.name+' · #'+p.id,p.id)));
+        if(old) $('#person').value=old;
+        personList=list;
+      }
+      $('#locked').hidden=true;
+      $('#console').hidden=false;
+      if(first) scope('shared'); else showStores();
+      updateHistory();
+      const receipt=state.gifts.find(g=>g.id===lastGrant);
+      if(receipt) showReceipt(receipt);
+      if(pending) message('A previous grant has no receipt yet. Check it before making another grant.',true);
+    } catch {
+      if (revision!==current) return;
+      online=false;
+      enableControls();
+      text('#connection','Reconnecting…');
+      $('#connection').className='error';
+      text('#access','The simulation is unavailable. Retrying shortly.');
+      $('#reconnect').hidden=false;
+    } finally { loading=false; }
+  }
+  $('#reconnect').onclick=refresh;
+
+  function review(payload) {
+    draft=payload;
+    const [value,cap]=balance(draft.pid,draft.resource);
+    text('#review',pending?'Check interrupted grant':'Review grant');
+    text('#to',recipient(draft.pid));
+    text('#quantity','+'+number(draft.amount)+' '+label(draft.pid,draft.resource));
+    text('#balance',number(value)+' / '+number(cap));
+    text('#terms',pending?'Retrying sends the same request. If the original arrived, you’ll get its receipt without adding a second grant.':
+      'This queues one grant for the next turn boundary. Any excess will be discarded. The result appears in the world history.');
+    const over=Math.max(0,value+draft.amount-cap);
+    text('#messages',over?'At the current balance, '+number(over)+' would exceed capacity. Balances can change before delivery.':'');
+    text('#confirm',pending?'Retry same grant':'Confirm grant');
+    modal.showModal();
+  }
+  $('#grant').onsubmit=e=>{
+    e.preventDefault();
+    if (!online||sending||pending) return;
+    review({resource:$('#resource').value,amount:$('#amount').valueAsNumber,pid:pid(),request_id:crypto.randomUUID()});
+  };
+  $('#resume').onclick=()=>review(pending);
+  modal.oncancel=e=>{if(sending) e.preventDefault();};
+  $('#cancel').onclick=()=>modal.close();
+  $('#confirm').onclick=async()=>{
+    if (!online || sending || !modal.open) return;
+    // Save the exact request before dispatch. A timeout or tab reload must
+    // never create a second grant when the first receipt was lost.
+    try {
+      sessionStorage.setItem(pendingName,JSON.stringify(draft));
+    } catch {
+      text('#messages','Session storage is unavailable. Nothing was sent.');
+      return;
+    }
+    ++revision;
+    lastGrant=null;
+    sending=true;
+    pending=draft;
+    enableControls();
+    text('#confirm','Submitting…');
+    try {
+      const {ok,code,data}=await api('/api/gifts',draft);
+      if (!ok&&code!==400) throw new Error();
+      if(ok&&!data.gift) throw new Error();
+      sessionStorage.removeItem(pendingName);
+      pending=null;
+      modal.close();
+      if (ok) {
+        const g=data.gift;
+        filter='all';
+        $('#amount').value='';
+        state.gifts=[g,...state.gifts.filter(item=>item.id!==g.id)];
+        updateHistory();
+        lastGrant=g.id;
+        showReceipt(g);
+      } else message(data.error||'Check the recipient, resource and amount.',true);
+    } catch {
+      text('#messages','Receipt unavailable. Retry the same grant to check whether it arrived.');
+      text('#confirm','Retry same grant');
+      text('#terms','You can safely retry this request without adding another grant.');
+    } finally {
+      sending=false;
+      enableControls();
+      refresh();
+    }
+  };
+  refresh();
+  setInterval(()=>{if(!document.hidden)refresh();},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+})();
+</script>
+</body>
+</html>

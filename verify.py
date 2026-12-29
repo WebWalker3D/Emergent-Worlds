@@ -3,6 +3,7 @@ import argparse
 import json
 import archive as store
 import society
+import gifts
 
 
 def verify(db, start=1, backfill=False):
@@ -23,7 +24,17 @@ def verify(db, start=1, backfill=False):
                 raise ValueError('Decision differs from model response')
             decisions[row['pid']] = d
         audit = {}
-        society.resolve(prior, people, decisions, audit, enable="civ" in expected, registry="names" in expected, expansion="lands" in expected)
+        effects,events,_ = society.resolve(prior, people, decisions, audit, enable="civ" in expected, registry="names" in expected, expansion="lands" in expected)
+        receipts = gifts.replay(db, prior, people, events)
+        if receipts:
+            gifts.remember(receipts, effects)
+            for pid in {r['pid'] for r in receipts if r['pid'] is not None}:
+                row = db.execute('SELECT effect, memory FROM frames WHERE tick=? AND pid=?',(tick,pid)).fetchone()
+                if row[0] != effects[pid] or effects[pid] not in row[1]:
+                    raise ValueError(f'Turn {tick} personal gift mismatch')
+            stored = json.loads(db.execute('SELECT events FROM worlds WHERE tick=?',(tick,)).fetchone()[0])
+            if stored != events:
+                raise ValueError(f'Turn {tick} gift events mismatch')
         if len(decisions)!=100 or prior!=expected or people!=result:
             raise ValueError(f'Turn {tick} does not reproduce saved states')
         existing = {r[0]:store.unpack(r[1]) for r in db.execute(

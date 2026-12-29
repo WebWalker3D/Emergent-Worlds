@@ -13,12 +13,14 @@ import threading
 import time
 import urllib.request
 import webbrowser
+from contextlib import ExitStack
 from html import escape
 
 import archive
 import bootstrap
 import observer
 import simulate
+import keeper
 
 VC_RUNTIME='https://aka.ms/vs/17/release/vc_redist.x64.exe'
 
@@ -79,6 +81,7 @@ def self_test():
         db.close()
         for name in observer.FILES:
             assert (observer.WEB / name).is_file(), name
+        assert keeper.PAGE.is_file() and keeper.PAGE.name not in observer.FILES
         with observer.ThreadingHTTPServer(('127.0.0.1',0), observer.Handler) as http:
             threading.Thread(target=http.serve_forever,daemon=True).start()
             url = 'http://127.0.0.1:%s/' % http.server_port
@@ -148,6 +151,7 @@ def run(args, directory, http, savedir):
         port=s.getsockname()[1]
     key=secrets.token_hex(24)
     worker=engine=None
+    services=ExitStack()
     frozen=getattr(sys,'frozen',False)
     command=[sys.executable]+([] if frozen else [str(Path(__file__).resolve())])+['--worker']
     try:
@@ -184,6 +188,11 @@ def run(args, directory, http, savedir):
                     pass
                 if Browser.ready:
                     status(f'Watching at http://127.0.0.1:{http.server_port}/ · Press Ctrl+C to stop.')
+                    if not args.test_model:
+                        private = services.enter_context(keeper.desktop(directory))
+                        status(f'Private gift controls: open {private} · Do not share this file.')
+                        if args.gifts and not args.no_browser:
+                            webbrowser.open(private.as_uri())
             if not Browser.ready and time.monotonic()-started>90:
                 raise RuntimeError('The database could not be opened.')
             if args.test_model and Browser.ready:
@@ -213,6 +222,7 @@ def run(args, directory, http, savedir):
     finally:
         stop(worker)
         stop(engine)
+        services.close()
 
 
 def main():
@@ -223,6 +233,7 @@ def main():
     parser.add_argument('--cpu',action='store_true',help='use only the CPU')
     parser.add_argument('--parallel',type=int,choices=range(1,17),metavar='1..16')
     parser.add_argument('--no-browser',action='store_true')
+    parser.add_argument('--gifts', action='store_true', help='open the private gift panel')
     parser.add_argument('--data',type=Path,default=Path.home()/'.emergent-worlds')
     parser.add_argument('--port',type=int,default=17881)
     parser.add_argument('--self-test',action='store_true')
@@ -246,7 +257,11 @@ def main():
             raise RuntimeError('This data directory is already in use.')
         status('Already running at '+url)
         if not args.no_browser:
-            webbrowser.open(url)
+            shortcut = directory/'Gifts.html'
+            if args.gifts and not shortcut.is_file():
+                status('Open Gifts again after the simulation finishes starting.')
+            else:
+                webbrowser.open(shortcut.as_uri() if args.gifts else url)
         return
     with lock:
         try:

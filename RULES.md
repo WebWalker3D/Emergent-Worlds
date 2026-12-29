@@ -102,3 +102,11 @@ Crafting makes a personal kit from available materials. Stone, bronze, steel and
 A fully surveyed land site takes 12 wood and 8 stone to found. Its founder moves there. Other residents can migrate when there is room. New ground towns have eight beds and an orbital settlement has four. Each building tier up to six adds another eight or four beds, a local job and two energy on rest. Local jobs contribute each town's specialty to common stores. Races for housing or sites resolve before charging the moving resident any materials or energy.
 
 Orbital settlement requires all three space technologies, a successful satellite launch, a completed survey, another 16 spacecraft sections, 8 power, 4 parts and 4 metal. Later arrivals spend 2 power and a part. Returning to land costs only the usual 15 energy for travel. Orbital residents still have individual pages and participate in society. Ground harvesting and mining are unavailable in orbit.
+
+## Owner gifts
+
+Gifts are optional, positive grants from outside the world. The owner can queue 1–1,000 units per grant. The simulation keeps all 100 decisions based on the original starting state. It settles work, interactions, meals and any night effects first, then applies pending gifts in order before saving the world. A request that arrives during that final database transaction waits for the next turn. A gift cannot retroactively pay for a failed action or erase a missed meal.
+
+Shared food uses the current pantry limit, timber and stone each have room for 1,000, and metal, power and parts each have room for 500. A person can hold seven food and 100 energy. A full store accepts nothing. The ledger records the amount requested, accepted and discarded, with the balances immediately before and after each delivery.
+
+Gifts never change a name, law, technology, goal or action directly. Residents receive news of shared deliveries in the next decision prompt. Personal receipts enter the recipient's memory. The public Chronicle and turn records show the receipt. Replaying the same turn uses its recorded grants, and retrying an interrupted request with the same ID cannot create another grant.

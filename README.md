@@ -16,6 +16,20 @@
 
 **Come back later.** Closing the browser leaves the world running. Open Go again to return to it. Press **Ctrl+C** in the Go window to stop. The next launch resumes the same world, including accepted choices in an unfinished turn. The observer is read-only and available only on your computer by default.
 
+## Give a gift
+
+After the world opens, double-click **Gifts** beside Go. Windows calls it **Gifts.cmd** and macOS calls it **Gifts.command**. Only the owner panel can queue a grant. The regular observer stays read-only.
+
+1. Choose **Settlement** for shared food, timber, stone, metal, power or parts. Choose **Resident** to give food or energy to one of the 100 people.
+2. Enter a whole amount from 1 to 1,000. Select **Review grant** to see the recipient, balance and storage limit. **Confirm grant** queues it once.
+3. Watch the next turn settle. The gift arrives after actions and meals, so it can help with the following shift. The **Chronicle** records the amount requested, how much fit and the before and after balances. Any excess is discarded.
+
+Personal gifts enter the recipient's memory. Shared gifts appear in everyone's next prompt. Residents decide how to respond. There are no automatic grants.
+
+[![Private grant form showing the live pantry, timber, stone and industrial supplies on turn 63](docs/screenshots/gifts.png)](docs/screenshots/gifts.png)
+
+Go creates a private **Gifts.html** shortcut in your data folder while it is running. You can open that file if your desktop doesn't run launcher scripts. **Keep that file private.** It contains the owner key. The panel's Lock button signs the current tab out.
+
 ## What to watch
 
 | View | What you can follow |
@@ -94,6 +108,7 @@ python3 go.py
 | --- | --- |
 | `python3 go.py --data ~/another-world` | Start a separate save with its own model cache. |
 | `python3 go.py --parallel 16` | Use the original run's concurrency on a capable GPU. |
+| `python3 go.py --gifts` | Open the private grant panel for this world. |
 | `python3 go.py --no-browser --port 17881` | Run on a remote machine and forward the observer over SSH. |
 | `python3 go.py --self-test` | Test the save, 100 residents, HTTP observer and web files without downloading a model. |
 | `python3 go.py --test-model` | Download or reuse the model, record a real decision in a temporary world and stop. |

@@ -5,6 +5,7 @@ import sqlite3
 import time
 import zlib
 from pathlib import Path
+import gifts
 
 DB = Path(os.environ.get('EW_DB',Path(__file__).with_name('alder.sqlite3'))).resolve()
 MODEL = 'Qwen3-4B-Instruct-2507-Q4_K_M'
@@ -49,6 +50,7 @@ def initialize(db, genesis):
     CREATE TABLE IF NOT EXISTS health(id INTEGER PRIMARY KEY,updated REAL, note TEXT);
     CREATE TABLE IF NOT EXISTS broadcast(id INTEGER PRIMARY KEY, payload BLOB);
     """)
+    gifts.initialize(db)
     with db:
         prior = db.execute('SELECT payload FROM broadcast WHERE id=1').fetchone()
         if prior:

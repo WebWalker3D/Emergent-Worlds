@@ -17,3 +17,7 @@ build/
 dist/
 .venv/
 .DS_Store
+
+# Personal, authenticated grant shortcuts
+Gifts.html
+.keeper-key

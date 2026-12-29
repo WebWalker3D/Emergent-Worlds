@@ -222,7 +222,7 @@ function dashboard(){
  if(!$('#map')){
   zoom=1
   main.innerHTML=`<div class="worldTop"><div id="date"></div><div id="progress"></div></div>
-    <div id="mapNav"></div><div class="dashboard"><div class="land">
+    <div id="mapNav"></div><div id="giftNotice" aria-live="polite"></div><div class="dashboard"><div class="land">
      <div id="map"><div id="viewport"><div id="scene"><canvas aria-label="Settlement map"></canvas><div id="markers"></div></div></div>
       <div class="tools left">${btn('out','minus','Zoom out') }${btn('in','zoom','Zoom in')}</div>
       <div class="tools right">${btn('layers','layers','Toggle labels and residents') }${btn('expand','expand','Expand map')}</div>
@@ -232,6 +232,7 @@ function dashboard(){
     </div><div id="eraStrip"></div><div class="dashboard lower"></div>`
   adjustZoom(0)
  }
+ updateGiftNotice()
  const clockIcon=['Evening','Night'].includes(w.phase)?'moon':'sun'
  $('#date').innerHTML=`<h1>Day ${fmt(w.day)}</h1><span class="season">${icon('leaf')}${w.season}</span><span>${icon(clockIcon)}${w.phase}</span><span>${icon(w.weather==='Clear'?'sun':'cloud')}${w.weather}</span>`
  $('#progress').innerHTML=`<b>Turn ${fmt(w.tick+1)}</b>${bar(state.progress,100)}<span>${state.progress}/100 decided</span>`
@@ -353,16 +354,77 @@ async function logPage(token){
  return `<a href="${turnLink(a.pid,a.tick)}" class="logRow">${avatar(p)}<div><div class="row"><b>${esc(a.name||p.name)}</b><small>Turn ${fmt(a.tick)}</small>${a.decision?tag(a.decision.action):tag(a.status)}<time>${time(a.started)} · #${a.id}</time></div><p>${esc(a.decision?.reason||a.error||'Waiting for model response…')}</p>${a.decision?`<p class="result">${esc(a.effect||'Decision accepted · Awaiting settlement')}</p>`:''}</div>${icon('next',15)}</a>`
  }).join('')||'<p class="pad">No calls match these filters.</p>'}</section>${pagination(data.more,data.rows.at(-1)?.id)}`
 }
+const giftIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8c-6 0-8-5-4-5 3 0 4 5 4 5s1-5 4-5c4 0 2 5-4 5Z"/></svg>'
+const giftResource=r=>r.resource==='wood'?'timber':esc(r.resource)
+const giftName=r=>r.pid==null?'Public stores':esc(person(r.pid)?.name||('Resident #'+r.pid))
+const recentGifts=()=>Array.isArray(state.gifts)?state.gifts:[]
+function updateGiftNotice(){
+ const box=$('#giftNotice'), rows=recentGifts()
+ const gift=rows.find(r=>r.status==='pending')||rows.find(r=>r.tick===state.world.tick)
+ const key=gift?JSON.stringify(gift)+giftName(gift):''
+ if(box.dataset.key===key)return
+ box.dataset.key=key
+ if(!gift){box.replaceChildren();return}
+ const pending=gift.status==='pending'
+ box.innerHTML=`<a href="#chronicle/gifts" class="giftNotice card">${giftIcon}
+ <b>${pending?'Gift pending':'Gift recorded · Turn '+fmt(gift.tick)}</b>
+ <span>${giftName(gift)} · ${fmt(pending?gift.amount:gift.applied)} ${giftResource(gift)} ${pending?'requested':'received'}</span>
+ <span class="more">View gifts ${icon('arrow',16)}</span></a>`
+}
+function giftReceipt(r){
+ const who=r.pid==null?null:person(r.pid)
+ const waiting=r.status==='pending'
+ const partial=!waiting&&r.applied<r.amount
+ const name=who?`<a class="gold" href="#resident/${who.id}">${giftName(r)}</a>`:giftName(r)
+ const tick=r.tick==null?'':`Turn ${fmt(r.tick)}`
+ const url=who?turnLink(who.id,r.tick):'#log/turn/'+r.tick
+ const resource=giftResource(r)
+ return `<article class="giftRow"${r.detail?' title="'+esc(r.detail)+'"':''}>
+ <div class="giftWho">${who?avatar(who,36):`<span class="statIcon">${icon('home',19)}</span>`}
+ <div><b>${name}</b><small>Gift #${fmt(r.id)}${r.pid==null?'':' · ID '+fmt(r.pid)}</small></div></div>
+ <div><b>${fmt(r.amount)} ${resource}</b><small>Requested at turn ${fmt(r.requested_tick)}</small></div>
+ <div>${waiting?'<span class="tag trade">Pending</span>':`<b class="giftGain">+${fmt(r.applied)} ${resource}</b><small>${fmt(r.before)} → ${fmt(r.after)}${partial?' · '+fmt(r.amount-r.applied)+' over capacity':''}</small>`}</div>
+ <div>${waiting?'<small>After settlement</small>':`<span class="tag ${partial?'trade':'settled'}">${partial?(r.applied?'Partial':'At capacity'):'Delivered'}</span>
+ <a href="${url}">${tick} ↗</a>`}</div></article>`
+}
+function giftPanel(rows,all=false){
+ if(!rows?.length)return ''
+ return `<section class="card gifts"><div class="heading"><h2>${giftIcon}Gifts</h2>
+ ${all?'':`<a class="more" href="#chronicle/gifts">All receipts ${icon('arrow',16)}</a>`}</div>
+ <div class="giftNote">The owner’s gifts arrive after residents act, eat and settle the turn. Residents see the updated balances on their next turn.</div>
+ ${rows.map(giftReceipt).join('')}</section>`
+}
+async function giftHistory(token){
+ const key=JSON.stringify(recentGifts())
+ const data=await fetchData('gifts',{before:pageBefore})
+ if(token!==epoch)return
+ const rows=data.rows||[]
+ main.innerHTML=`<div class="chronicle" id="giftHistory"><a class="crumb" href="#chronicle">${icon('back',16)} Chronicle</a>
+ ${giftPanel(rows,true)||'<p>No gifts recorded.</p>'}${pagination(data.more,rows.at(-1)?.id)}</div>`
+ $('#giftHistory').dataset.key=key
+}
+function updateGiftPreview(){
+ const box=$('#giftPreview')
+ if(!box)return
+ const rows=recentGifts().slice(0,3)
+ const key=JSON.stringify(rows)+rows.map(giftName).join()
+ if(box.dataset.key!==key&&!box.contains(document.activeElement)){
+  box.dataset.key=key
+  box.innerHTML=giftPanel(rows)
+ }
+}
 async function chronicle(token){
+ if(route()[1]==='gifts')return giftHistory(token)
  const data=await fetchData('chronicle',{before:pageBefore})
  if(token!==epoch)return
- main.innerHTML=`<div class="title"><h1>Chronicle</h1><small>Four turns per day · Seven days per season</small></div><div class="chronicle">${data.rows.map(({world:w,events,created},i)=>{
+ main.innerHTML=`<div class="title"><h1>Chronicle</h1><small>Four turns per day · Seven days per season</small></div><div class="chronicle">${pageBefore?'':'<div id="giftPreview"></div>'}${data.rows.map(({world:w,events,created},i)=>{
   const prev=data.rows[i+1]?.world
   return `<section class="card pad"><div class="row"><h2>${w.tick?'Turn '+fmt(w.tick):'Founding'}</h2><small>${stamp(created)}</small>${w.tick?`<a class="more" href="#log/turn/${w.tick}">Decisions ${icon('arrow',16)}</a>`:''}</div><p class="gold">World after settlement · ${when(w)} · ${eraName(w)}</p>
    ${events.map(e=>`<p>${esc(e)}</p>`).join('')}
    <div class="changes">${['food','wood','stone','treasury'].map(k=>`<div><span>${k}</span> ${fmt(w[k])} ${prev?'('+signed(w[k]-prev[k])+')':''}</div>`).join('')}</div>
    ${raw('World stateframe',w)}</section>`
  }).join('')}</div>${pagination(data.more,data.rows.at(-1)?.world.tick)}`
+ updateGiftPreview()
 }
 function attemptDetails(a){
  const body=a.request.body, response=a.response
@@ -383,7 +445,7 @@ function impact(a){
 }
 
 async function turnPage(id,t,token){
- const {before,after,attempts,start,end,ledger,recalled=[]}=await fetchData('turn',{pid:id,tick:t})
+ const {before,after,attempts,start,end,ledger,recalled=[],gifts}=await fetchData('turn',{pid:id,tick:t})
  if(token!==epoch)return
  const p=person(id),d=attempts.find(a=>a.decision)?.decision
  document.title=p.name+' · Turn '+t+' · '+home()
@@ -400,6 +462,7 @@ async function turnPage(id,t,token){
  <h3>Memory stored</h3><p>${esc(after.memory)}</p>
  ${recalled.length?`<h3>Recalled in the next 48 turns</h3><div class="row">${recalled.map(n=>`<a class="gold" href="${turnLink(id,n)}">Turn ${fmt(n)} ↗</a>`).join('')}</div>`:''}`:''}
  ${before?raw('Personal stateframe before',before.person):''}${after?raw('Personal stateframe after',after.person):''}</div>
+ ${giftPanel(gifts)}
  ${attempts.map(attemptDetails).join('')}
  <section class="card pad"><h2>Shared consequences</h2><p class="muted">All residents act on the same starting world. A seeded draw settles competing claims before meals and nightly rules.</p>
  ${end?end.events.map(e=>`<p>${esc(e)}</p>`).join(''):''}
@@ -544,7 +607,15 @@ async function poll(){
     await render()
     document.querySelectorAll('details').forEach(d=>d.open=open.includes(d.querySelector('summary').textContent))
    }else if(view==='log'&&!pageBefore&&scrollY<100&&!$('#log')?.matches(':hover')&&!$('#log')?.contains(document.activeElement))await render()
-   else if(advanced&&(view==='lands'||(view==='names'&&!pageBefore&&document.activeElement?.id!=='subject')||view==='invention'||view==='progress'||view==='people'||(view==='chronicle'&&!pageBefore&&!$('details[open]')&&scrollY===0)))await render()
+   else if(view==='chronicle'&&!pageBefore){
+    const idle=scrollY===0&&!$('details[open]')&&!main.contains(document.activeElement)
+    if(id==='gifts'){
+     const history=$('#giftHistory')
+     if(idle&&history&&history.dataset.key!==JSON.stringify(recentGifts()))await render()
+    }else if(advanced&&idle)await render()
+    else updateGiftPreview()
+   }
+   else if(advanced&&(view==='lands'||(view==='names'&&!pageBefore&&document.activeElement?.id!=='subject')||view==='invention'||view==='progress'||view==='people'))await render()
   }
  }catch(e){$('#live').textContent='Offline';$('#live').className='';console.error(e)}
  fetching=false

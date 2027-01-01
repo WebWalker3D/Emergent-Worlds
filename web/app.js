@@ -756,7 +756,8 @@ function civicExtras(c){
  const deals=Object.values(c.treaties).map(d=>label(d.origin)+' ↔ '+label(d.partner)+(d.active?' · active':' · proposed'))
  const library=Object.values(c.library).map(b=>'<b>'+esc(b.kind)+'</b> by '+link(b.author)+' · T'+b.tick+' · '+b.readers+' readers<br>'+esc(b.text))
  const customs=Object.values(c.customs).map(b=>esc(b.name)+' · '+link(b.founder)+' · '+b.followers.length+' participants')
- return foreign+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
+ const resolutions=c.resolutions.map(r=>esc(r.group)+' · '+esc(r.key)+' → '+esc(r.value)+' · '+(r.passed?'passed':'rejected'))
+ return foreign+civicPanel('Member resolutions',resolutions)+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
 }
 

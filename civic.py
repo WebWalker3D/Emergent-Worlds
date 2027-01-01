@@ -10,8 +10,9 @@ import districts
 import council
 import culture
 import diplomacy
+import associations
 
-MODULES = (commerce, districts, council, culture, diplomacy)
+MODULES = (commerce, districts, council, culture, associations, diplomacy)
 ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund', 'focus',
            'request', 'accept', 'refuse'}
 
@@ -101,7 +102,7 @@ def options(w, people, p, base):
     if not group:
         if len(c['groups']) < 24:
             out['organize'] = (f"Found a {task} cooperative; name in speech", task)
-        other = choose(list(c['groups']), w, p)
+        other = choose([k for k,g in c['groups'].items() if not g.get('restricted')], w, p)
         if other:
             g = c['groups'][other]
             out['enroll'] = (f"Join {g['name']} ({g['task']})", other)
@@ -265,7 +266,12 @@ def finish(w, people, messages, events):
             if who in alive:
                 messages[who].append(detail)
         c['recent'].append(dict(item, pid=pid, settled=tick))
-        del c['agreements'][key]
+        if item.get('remaining',1)>1 and pid in alive and alive[pid].get('guild')==item['group']:
+            c['agreements'][key] = dict(task=item['task'],issuer=pid,due=tick+4,start=tick,
+                                        group=item['group'],pay=0,status='promised',
+                                        remaining=item['remaining']-1)
+        else:
+            del c['agreements'][key]
     del c['recent'][:-30]
     for gid, group in list(c['groups'].items()):
         group['members'] = [i for i in group['members'] if i in alive]

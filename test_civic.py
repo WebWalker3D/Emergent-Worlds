@@ -199,3 +199,27 @@ class InformationTests(unittest.TestCase):
         civic.note(p[0],0,'Generate power')
         civic.note(p[0],1,'Saw clouds')
         self.assertIn('Generate',knowledge.recall(p[0],w))
+
+
+class MemberTests(unittest.TestCase):
+    def test_voluntary_rotation(self):
+        w,people = world()
+        settle(w,people,{1:'organize'})
+        civic.associations.act(w,{},people[0],'rotation',None,'',{},[],[])
+        settle(w,people,{1:'generate'})
+        self.assertEqual(w['community']['agreements']['1']['remaining'],2)
+        settle(w,people,{1:'withdraw'})
+        self.assertFalse(w['community']['agreements'])
+
+    def test_member_vote_and_invitation(self):
+        w,people = world()
+        settle(w,people,{1:'organize'})
+        roster = {p['id']:p for p in people}
+        civic.associations.act(w,roster,people[0],'invite',2,'',{2:[]},[],[])
+        settle(w,people,{2:'join_invitation'})
+        civic.associations.act(w,roster,people[0],'charter','restricted:True','',{},[],[])
+        civic.associations.act(w,roster,people[1],'endorse',None,'',{},[],[])
+        for _ in range(7):
+            settle(w,people,{})
+        self.assertTrue(w['community']['groups']['1']['restricted'])
+        self.assertNotIn('enroll',society.options(w,people,people[2]))

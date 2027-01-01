@@ -86,3 +86,10 @@ A fresh scenario with `"information": "local"` and society enabled limits the
 decision summary to local supplies and dated reports from visits or printing.
 Action availability, names and common meal coverage remain visible. Milestones
 are ranked by goal terms, current work, shortages, family loss and recency.
+
+## Cooperative governance
+
+Members can invite others, vote on admission rules, purpose and dissolution,
+fund campaign notices and volunteer for three successive work commitments.
+Deadlines can be renegotiated once and a counterparty may forgive a missed
+commitment. Residents still choose each actual work shift.

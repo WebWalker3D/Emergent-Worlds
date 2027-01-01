@@ -1,0 +1,9 @@
+# Development status
+
+## Civic rules
+
+Opt in with --society. Active adults get up to five rotating extra choices plus
+time-sensitive responses. Cooperative names and notices use speech. Commitments
+can be declined or withdrawn. A paid offer holds one coin until actual work,
+withdrawal or expiry. The Society tab reads the same historical state as settlement.
+The archive preserves previous frames while current notices and milestones are bounded.

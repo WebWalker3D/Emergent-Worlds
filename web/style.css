@@ -372,3 +372,8 @@ header .shell{gap:clamp(16px,2.2vw,34px)}nav{gap:clamp(14px,1.6vw,26px)}nav a{wh
  .giftNotice{flex-wrap:wrap;gap:6px 10px;padding:10px 14px}
  .giftNotice span:not(.more){order:3;width:100%;font-size:13px}
 }
+
+.civicGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px;align-items:start}
+.civicGrid section{max-height:420px;overflow:auto;overflow-wrap:anywhere}
+.civicGrid p+p{border-top:1px solid var(--line);padding-top:10px}
+header nav{min-width:0;overflow-x:auto}

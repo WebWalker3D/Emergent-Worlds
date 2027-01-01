@@ -206,7 +206,7 @@ def run(args, directory, http, savedir):
                     status(f'Acceleration unavailable ({e}). Trying CPU mode.')
             env=dict(os.environ,EW_DB=str(archive.DB),EW_PARALLEL=str(slots),
                      EW_MODEL_PORT=str(port),EW_MODEL_KEY=key)
-        env.update(EW_BACKEND=args.backend, EW_RESIDENT_LANGUAGE=args.resident_language)
+        env.update(EW_COMMUNITY=str(int(args.society)), EW_BACKEND=args.backend, EW_RESIDENT_LANGUAGE=args.resident_language)
         status('Opening the saved world…')
         worker=child_process(command,env=env)
         started=time.monotonic()
@@ -264,6 +264,8 @@ def run(args, directory, http, savedir):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--society', action='store_true',
+                        help='enable persistent civic rules at the next settlement')
     parser.add_argument('--cpu',action='store_true',help='use only the CPU')
     parser.add_argument('--parallel',type=int,choices=range(1,17),metavar='1..16')
     parser.add_argument('--no-browser',action='store_true')
@@ -348,6 +350,7 @@ if __name__=='__main__':
     if sys.argv[1:]==['--worker']:
         # Terminate immediately on parent shutdown, even with a model call in
         # flight. The next worker recovers the unfinished attempt from SQLite.
+        simulate.COMMUNITY = os.environ.get('EW_COMMUNITY') == '1'
         simulate.RESIDENT_LANGUAGE = os.environ.get('EW_RESIDENT_LANGUAGE', 'en')
         if os.environ.get('EW_BACKEND') == 'ollama':
             archive.MODEL = os.environ['EW_MODEL']

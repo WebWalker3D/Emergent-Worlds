@@ -647,11 +647,32 @@ async function turnPage(id,t,token){
  ${t?`<a class="more" href="#log/turn/${t}">All calls for turn ${t} ${icon('arrow',15)}</a>`:''}</section>
  <div class="paging">${t>(p.born||0)?`<a href="${turnLink(id,t-1)}">← Previous turn</a>`:''}${t<(p.died??state.world.tick)?`<a href="${turnLink(id,t+1)}">Next turn →</a>`:''}</div></div>`
 }
+function civicPanel(title, rows){
+ return '<section class="card pad"><h2>'+esc(title)+'</h2>'+(rows.length?rows.map(row=>'<p>'+row+'</p>').join(''):'<p class="muted">No entries yet.</p>')+'</section>'
+}
+function societyPage(){
+ const c=state.world.community
+ if(!c){main.innerHTML='<p class="pad">Launch with --society to enable this view after settlement.</p>';return}
+ const pact=a=>link(a.pid)+' · '+esc(a.task)+' · '+esc(a.status)+' · '+a.pay+' coin · due T'+a.due
+ const groups=Object.values(c.groups).map(g=>'<b>'+esc(g.name)+'</b> · '+esc(g.task)+' · '+g.coins+' coins<br>'+g.members.map(link).join(', '))
+ const contracts=Object.entries(c.agreements).map(([pid,a])=>pact({...a,pid}))
+ const posts=c.board.slice().reverse().map(n=>link(n.author)+' · '+label(n.town)+' · T'+n.tick+'<br>'+esc(n.text))
+ const scores=state.people.filter(p=>p.reputation).map(p=>link(p.id)+' · '+Object.entries(p.reputation).map(([k,v])=>esc(k)+' '+signed(v)).join(' · '))
+ main.innerHTML='<div class="title"><h1>Society</h1><span>Turn '+fmt(state.world.tick)+'</span></div>'+
+  '<div class="civicGrid">'+civicPanel('Noticeboard · resident claims',posts)+civicPanel('Cooperatives',groups)+
+  civicPanel('Open agreements',contracts)+civicPanel('Recent outcomes',c.recent.slice().reverse().map(pact))+
+  civicPanel('Reputation',scores)+civicExtras(c)+'</div>'
+}
+function civicExtras(c){
+ return ''
+}
+
 async function render(){
  if(!state)return
  const token=++epoch, [view,id,t]=route()
  try{
-  if(view==='people')directory()
+  if(view==='society')societyPage()
+  else if(view==='people')directory()
   else if(view==='live')livePage()
   else if(view==='lands')landsPage()
   else if(view==='names')await registry(token)
@@ -776,6 +797,7 @@ async function poll(){
   const last=state
   state=await fetchData('world')
   document.documentElement.lang=state.language==='es'?'es':'en'
+  if(state.world.community)tabs.society=['people','Society']
   state.deceased??=[]
   roster.clear()
   for(const p of [...state.people,...state.deceased])roster.set(p.id,p)
@@ -789,6 +811,7 @@ async function poll(){
    const [view,id,t]=route()
    const advanced=state.world.tick!==last.world.tick
    if(view==='world')dashboard()
+   else if(view==='society'&&advanced)societyPage()
    else if(view==='live')livePage()
    else if(view==='resident') {
     if(advanced&&!pageBefore)await render()

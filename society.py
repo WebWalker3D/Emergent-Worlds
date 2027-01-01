@@ -7,6 +7,7 @@ scarce resources. All persistent state fits in the JSON world and people.
 import random
 import re
 
+import civic
 import progress
 import naming
 import frontier
@@ -236,6 +237,8 @@ def _choices(w, people, p):
         result.update(naming.options(w,people,p))
     if "life" in w:
         result = life.choices(w, people, p, result)
+    if "community" in w and p["age"] >= 18:
+        result.update(civic.options(w, people, p, result))
     keys = list(result)
     rng.shuffle(keys)
     return {key: result[key] for key in keys}
@@ -494,7 +497,7 @@ def _ledger(w, p, partner):
 
 
 def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False,
-            survival=False, employment=False):
+            survival=False, employment=False, community=False):
     """Apply exactly one complete turn, returning effects, public events, links.
 
     Input must contain an allowed action for every resident. This preflight
@@ -531,6 +534,9 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     if "life" in w:
         w["life"]["gathered"] = 0
     counts = {}
+    social = "community" in w
+    if social:
+        w["community"]["metrics"] = dict(generated=0, wasted=0)
     for rank, p in enumerate(order, start=1):
         pid = p["id"]
         decision, target = decisions[pid], bindings[pid]
@@ -549,7 +555,11 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             original = _ledger(w, p, partner)
         if action == "steal" or (action == "harvest" and not new_rules):
             counts[action] = counts.get(action, 0) + 1
-        if denial and action == "tend":
+        if social:
+            before = (w['civ']['power'], w['stocks']['Orchards'], w['civ']['soil'], w['civ']['pollution'])
+        if action in civic.ACTIONS:
+            result = civic.act(w, by_id, p, action, target, decision, messages, events, links)
+        elif denial and action == "tend":
             result = denial + " No energy spent. No fallback chosen."
         elif action in naming.ACTIONS:
             result = ""
@@ -584,6 +594,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             result = _interaction(rng, p, by_id[target], verb, decision.get("speech", ""))
             messages[target].append(result)
             links.append({"actor": pid, "target": target, "detail": result})
+        if social:
+            civic.record(w, p, action, before, result, messages)
         if denial and action != "tend":
             result = f"{denial} Fallback {action}: {result}"
         if p.get("town") == "Orbit" and p["place"] not in ("Commons","Market","Harbor"):
@@ -645,6 +657,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     elif helped:
         events.append(f"The pantry served {helped} residents this shift.")
     overflow = max(0, w["food"] - w["pantry_capacity"])
+    if social:
+        w['community']['metrics']['wasted'] = overflow
     if overflow:
         w["food"] -= overflow
         events.append(f"Storage full. {overflow} excess rations went to waste.")
@@ -682,5 +696,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         if "civ" in w:
             w["civ"]["missed"] = hungry
     _emerge_great_person(w, people, messages, events)
+    if social:
+        civic.finish(w, people, messages, events)
+    elif community:
+        civic.begin(w, people)
+        events.append("The civic register opened. Residents can organize and make agreements.")
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}
     return effects, events, links

@@ -13,6 +13,7 @@ import archive as store
 import civic
 import knowledge
 import society
+import agency
 
 import naming
 import gifts
@@ -32,13 +33,18 @@ SYSTEM = """You are one person in Alderfall. Choose your own next action. Other 
 Return a JSON object. action: one available key. reason: one fresh first-person sentence explaining your choice in today's conditions, 20 words max. speech: for talk or seek, say something specific to the listed partner, 12 words max. Never address someone else. Use "" when working alone. belief and motivation: each "" to keep it, or one short replacement sentence if experience has genuinely changed it. You decide what matters. All choices are voluntary. You may keep your name, home and goals unchanged. Do not narrate future results."""
 
 
-def prepare(world, people, p, memories, attempt, public_gifts="", employment=True):
+def prepare(world, people, p, memories, attempt, public_gifts="", employment=True, page=None):
+    p=agency.view(p,page)
+    enabled='agency' in world
+    protected=enabled and agency.private(p)
     if attempt >= 2:
         memories = memories[:1]
     if 'community' in world:
         # Keep recent observations and the remote memory within a smaller prompt.
         memories = [dict(m, memory=m['memory'][:96]) for m in memories]
     choices = society.options(world, people, p)
+    pages = agency.domains(world,p) if enabled and not page else []
+    choices.update({'open_'+name:'Browse '+name+' now' for name in pages})
     keys = list(choices)
     seed = (random.randrange(2**31) if RUN_SEED is None else
             random.Random(f"{RUN_SEED}:{world['tick']}:{p['id']}:{attempt}").randrange(2**31))
@@ -69,7 +75,12 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         if 'life' in world:
             text.insert(3, survival.context(world, people, p))
     text.extend(f"T{m['tick']} {m['memory']}" for m in memories)
-    text += ['Available actions:'] + [f"{k}: {choices[k]}" for k in keys]
+    if enabled:
+        text.append(agency.context(world,p))
+        if pages:
+            text.append('Free menu change now and pin until changed. Optional contact ID in speech. Choose one key: '+', '.join('open_'+name for name in pages))
+        text.append('Current menu: '+p.get('domain','general')+'.')
+    text += ['Available actions:'] + [f"{k}: {choices[k]}" for k in keys if not k.startswith('open_')]
     if 'community' not in world and world.get('ruleset', 1) >= 2:
         text.append("Weigh this shift's food and energy against your longer-term goals. "
                     "A goal that names someone is no obligation to meet them again. "
@@ -100,6 +111,8 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
     if attempt:
         text.append('Keep every field very brief. Use empty strings for unchanged beliefs and goals.')
     fields = {'action': {'type': 'string', 'enum': keys}}
+    if page or protected:
+        fields['page']={'type':'string','enum':[page or p.get('domain','general')]}
     priced = {'ask', 'bid', 'hire'}.intersection(keys)
     if 'organize' in choices:
         text.append('For organize, speech is the cooperative name only, up to 36 characters. The listed purpose is fixed.')
@@ -116,7 +129,16 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
     fields.update({key: {'type': 'string', 'maxLength': limit}
                    for key, limit in [('reason', 175), ('speech', 115), ('belief', 135), ('motivation', 135)]})
     schema = {'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False}
-    messages = [{'role':'system','content':naming.display(world, SYSTEM_ES if RESIDENT_LANGUAGE == 'es' else SYSTEM)}, {'role':'user','content':'\n'.join(text)}]
+    if enabled:
+        # Keep menu keys even on retry. Shorten recall and descriptions first.
+        limit = 4700 if not attempt else 3650
+        if sum(map(len,text))>limit:
+            text=[line[:66] if line.partition(':')[0] in choices else line for line in text]
+            text=[line for line in text if not line.startswith(('Past outcomes','Milestone T','Family:'))]
+        if attempt>=2:
+            text=[text[0],text[1],*(line[:54] for line in text if line.partition(':')[0] in choices),
+                  'Menu keys: '+','.join('open_'+k for k in pages),'Choose a listed key. Keep answers brief.']
+    messages = [{'role':'system' ,'content':naming.display(world, SYSTEM_ES if RESIDENT_LANGUAGE == 'es' else SYSTEM)}, {'role':'user','content':'\n'.join(text)}]
     if 'foreign' in world:
         messages[0]['content'] += ' Country: '+world['foreign']['name']+'.'
     if 'community' in world:
@@ -129,7 +151,7 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
                                     'Use speech for requested text, price for prices, otherwise leave empty.')
         messages[0]['content'] = system
     if OLLAMA_URL:
-        return {'runtime': 'Ollama', 'employment': employment,
+        return {'protected':protected,'runtime': 'Ollama', 'employment': employment,
                 'memories': memories, 'options': choices, 'messages': messages,
                 'body': {'model': store.MODEL, 'messages': messages, 'stream': True,
                          'think': False, 'format': schema,
@@ -137,7 +159,7 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
                                      'num_predict': 320 if attempt else 240}}}
     # Qwen3-4B-Instruct-2507 template, checked against /apply-template.
     prompt = ''.join(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n" for m in messages)
-    return {'runtime': 'llama.cpp b11000', 'employment': employment,
+    return {'protected':protected,'runtime': 'llama.cpp b11000', 'employment': employment,
             'memories': memories, 'options': choices, 'messages': messages, 'body': {
         'model': store.MODEL, 'seed': seed, 'temperature': 0.85, 'top_p': 0.94,
         'stream': True, 'cache_prompt': True,
@@ -197,6 +219,8 @@ def infer(payload, aid, updates):
         fields = payload['body']['format' if ollama else 'json_schema']['properties']
         if answer['finish_reason'] != 'stop' or set(d) != set(fields):
             raise ValueError('Incomplete response')
+        if 'page' in fields and d.get('page') not in fields['page']['enum']:
+            raise ValueError('Invalid menu')
         if d['action'] not in payload['options'] or not all(isinstance(s, str) for s in d.values()):
             raise ValueError('Invalid decision')
         d = {k: v.strip() for k, v in d.items()}
@@ -288,6 +312,9 @@ def turn(db, pool, incoming=None):
         first_id = min(aid for aid, _ in choices.values())
         first = db.execute('SELECT request FROM attempts WHERE id=?', (first_id,)).fetchone()
         employment = store.unpack(first[0]).get('employment', False)
+    residents = {p['id']:p for p in people}
+    pages = {r['pid']:agency.destination(world,people,residents[r['pid']],store.unpack(r['decision']))
+             for r in db.execute("SELECT pid,decision FROM attempts WHERE tick=? AND status='browsed'",(tick,))}
     waiting = [p for p in people if p['id'] not in choices]
     random.Random(tick).shuffle(waiting)
     jobs, active, updates = {}, {}, SimpleQueue()
@@ -311,11 +338,11 @@ def turn(db, pool, incoming=None):
                 p = waiting.pop()
                 pid = p['id']
                 tries = db.execute('SELECT COUNT(*) FROM attempts WHERE tick=? AND pid=?', (tick, pid)).fetchone()[0]
-                request = prepare(world, people, p, store.recall(db, tick, pid), tries, notice, employment)
+                request = prepare(world, people, p, store.recall(db, tick, pid), tries-int(pid in pages), notice, employment, pages.get(pid))
                 aid = db.execute("INSERT INTO attempts(tick,pid,started,status,request) VALUES(?,?,?,'running',?)",
                                  (tick, pid, time.time(), store.pack(request))).lastrowid
                 free = set(range(PARALLEL)) - {v['slot'] for v in active.values()}
-                active[aid] = dict(id=aid, pid=pid, text='', slot=min(free), started=time.time())
+                active[aid] = dict(private=request.get('protected',False),id=aid, pid=pid, text='', slot=min(free), started=time.time())
                 jobs[pool.submit(infer, request, aid, updates)] = (aid, pid)
                 pacer.last = time.monotonic()
                 delay = pacer.delay(mode,pacer.last)
@@ -327,14 +354,19 @@ def turn(db, pool, incoming=None):
         with db:
             while not updates.empty():
                 aid, delta = updates.get()
-                active[aid]['text'] += delta
+                if not active[aid].get('private'):
+                    active[aid]['text'] += delta
             for task in done:
                 aid, pid = jobs.pop(task)
                 del active[aid]
                 raw, d, error = task.result()
+                browsing=d and d['action'].startswith('open_')
                 db.execute('UPDATE attempts SET ended=?,status=?,response=?,error=?,decision=? WHERE id=?',
-                           (time.time(), 'accepted' if d else 'failed', store.pack(raw), error, store.pack(d), aid))
-                if d:
+                           (time.time(), 'browsed' if browsing else 'accepted' if d else 'failed', store.pack(raw), error, store.pack(d), aid))
+                if browsing:
+                    pages[pid]=agency.destination(world,people,residents[pid],d)
+                    waiting.append(residents[pid])
+                elif d:
                     choices[pid] = (aid, d)
                 else:
                     print('Rejected', tick, pid, error, flush=True)
@@ -350,7 +382,7 @@ def turn(db, pool, incoming=None):
     audit = {}
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
-        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True)
+        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True, version=agency.VERSION)
     assert world['tick'] == tick
     # Even with every decision accepted, Pause holds the boundary. A restart
     # reconstructs the same settlement from those accepted calls.

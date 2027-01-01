@@ -37,7 +37,8 @@ def _verify_frames(db, tick, people, decisions, attempts, effects, links, strict
         else:
             d = decisions[pid]
             action = d['action']
-            memory = f"{action}: {row['effect']} Goal at the time: {d['reason']}"
+            memory = (f"{action}: {row['effect']}" if d.get('page') else
+                      f"{action}: {row['effect']} Goal at the time: {d['reason']}")
         if (row['attempt'], row['action'], row['memory']) != (attempts.get(pid), action, memory):
             raise ValueError(f'Turn {tick} decision or memory mismatch for resident {pid}')
         # Early legacy archives omitted some routine meal and work messages.
@@ -62,6 +63,7 @@ def verify(db, start=1, backfill=False):
             prior, people, decisions, audit, enable='civ' in expected,
             registry='names' in expected, expansion='lands' in expected, survival=activating,
             employment='employment' in expected, community=expected.get('community',{}).get('version',0),
+            version=expected.get('agency',{}).get('version',0),
             justice='justice' in expected.get('community',{}),
             incoming=expected.get('foreign',{}).get('inbox'))
         receipts = gifts.replay(db, prior, people, events)

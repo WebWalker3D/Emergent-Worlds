@@ -24,12 +24,25 @@ MEDIA_TYPES = {'.html': 'text/html', '.js': 'text/javascript',
                '.css': 'text/css', '.svg': 'image/svg+xml'}
 
 
+def public_decision(d):
+    if d and d.get('page'):
+        return dict(action=d['action'],reason='Private deliberation',speech='')
+    return d
+
+
 def attempt(row, full=False):
     data = {k: row[k] for k in ('id', 'pid', 'tick', 'status', 'started', 'ended', 'error')}
-    data['decision'] = store.unpack(row['decision']) if row['decision'] else None
+    data['decision'] = public_decision(store.unpack(row['decision'])) if row['decision'] else None
     if full:
         data['request'] = store.unpack(row['request'])
         data['response'] = store.unpack(row['response']) if row['response'] else None
+        req=data['request']
+        if req.get('protected'):
+            data['request']=dict(runtime=req['runtime'],body={'model':req['body']['model']},
+                                 options=dict.fromkeys(req['options'],'Private'),
+                                 memories=[],messages=[{'content':'Private'}]*2)
+            data['response']=None
+            data['error']=None
     return data
 
 
@@ -90,7 +103,19 @@ def overview(db):
                 events=period(db, tick)['events'], gifts=gifts.history(db, limit=5))
 
 
-def query(db, route, args):
+def public(data):
+    if isinstance(data,list):
+        return [public(item) for item in data]
+    if isinstance(data,dict):
+        return {k:public(v) for k,v in data.items() if not k.startswith('_')}
+    return data
+
+
+def query(db,route,args):
+    return public(_query(db,route,args))
+
+
+def _query(db, route, args):
     def number(key, default=None):
         x = args.get(key, [None])[0]
         if not x:
@@ -168,7 +193,7 @@ def query(db, route, args):
     if route == '/api/person' and pid:
         rows = db.execute("""SELECT f.*,a.decision FROM frames f LEFT JOIN attempts a ON f.attempt=a.id
                         WHERE f.pid=? AND f.tick<? ORDER BY f.tick DESC LIMIT 21""", (pid, before)).fetchall()
-        return dict(rows=[dict(frame(r), decision=store.unpack(r['decision']) if r['decision'] else None)
+        return dict(rows=[dict(frame(r), decision=public_decision(store.unpack(r['decision'])) if r['decision'] else None)
                           for r in rows[:20]], more=len(rows)>20)
     if route == '/api/chronicle':
         rows = db.execute('SELECT tick FROM worlds WHERE tick<? ORDER BY tick DESC LIMIT 21',(before,)).fetchall()

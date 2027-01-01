@@ -121,7 +121,8 @@ def save(db, world, people, choices, effects, events, links, audit=None):
                 db.execute("INSERT INTO ledger VALUES(?,?,?)", (tick, pid, pack(audit[pid])))
             aid, d = choices[pid]
             action, effect = d['action'], effects[pid]
-            memory = f"{action}: {effect} Goal at the time: {d['reason']}"
+            memory = (f"{action}: {effect}" if d.get('page') else
+                      f"{action}: {effect} Goal at the time: {d['reason']}")
         db.execute("INSERT INTO frames VALUES(?,?,?,?,?,?,?,?)",
                    (tick, pid, action, effect, memory, pack(p), pack(related), aid))
 

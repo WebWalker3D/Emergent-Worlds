@@ -29,7 +29,7 @@ const spanishLabels = {
  Memorial:'Memorial', 'All actions':'Todas las acciones', 'Available actions':'Acciones disponibles'
 }
 const tr = key => state?.language==='es' && Object.hasOwn(spanishLabels,key) ? spanishLabels[key] : key
-const actionText = key => (state?.language==='es'&&spanishActions[key]) || actions[key] || key
+const actionText = key => (state?.language==='es'&&spanishActions[key]) || actions[key] || String(key).replace(/^[hwuxjf]_/, '').replaceAll('_',' ')
 const modelLabel = () => state?.model ? esc(state.model)+' · '+esc(state.backend||'llama.cpp') : ''
 const tag = a => `<span class="tag ${esc(a)}">${esc(actionText(a))}</span>`
 const greatTag = p => p.great?`<span class="tag greatPerson">${esc(p.great.title)}</span>`:''
@@ -636,14 +636,14 @@ function impact(a,tick){
 async function turnPage(id,t,token){
  const {before,after,attempts,start,end,ledger,recalled=[],gifts}=await fetchData('turn',{pid:id,tick:t})
  if(token!==epoch)return
- const p=person(id),d=attempts.find(a=>a.decision)?.decision
+ const p=person(id),d=attempts.find(a=>a.status==='accepted')?.decision
  const birth=after?.action==='birth'
  const final=after?.person.died===t
  const newborns=after?.person.children?.filter(child=>person(child).born===t)||[]
  document.title=p.name+' · Turn '+t+' · '+home()
  main.innerHTML=`<div class="trace"><a class="crumb" href="#resident/${id}">${icon('back',16)} ${esc(p.name)}’s history</a>
  <div class="row traceHead">${avatar(p,58)}<div><h1>${esc(before?.person.name||after?.person.name||p.name)} · ${t?'Turn '+fmt(t):'Founding'}</h1><small>${when((birth?end:start||end).world)}</small></div></div>
- <pre id="personalLive" hidden></pre><div class="card pad">${d?`<div class="row"><h2>Decision</h2>${tag(d.action)}</div><p class="gold">${esc(attempts.find(a=>a.decision).request.options[d.action])}</p><p>“${esc(d.reason)}”</p>${d.speech?`<p><b>${['rename','propose'].includes(d.action)?'Chosen name':'Proposed speech'}</b> · ${esc(d.speech)}</p>`:''}`:''}
+ <pre id="personalLive" hidden></pre><div class="card pad">${d?`<div class="row"><h2>Decision</h2>${tag(d.action)}</div><p class="gold">${esc(attempts.find(a=>a.status==='accepted').request.options[d.action])}</p><p>“${esc(d.reason)}”</p>${d.speech?`<p><b>${['rename','propose'].includes(d.action)?'Chosen name':'Proposed speech'}</b> · ${esc(d.speech)}</p>`:''}`:''}
  ${d?.price&&['ask','bid','hire'].includes(d.action)?'<p>Price · '+esc(d.price)+' coins</p>':''}
  ${produceChoice(d,ledger,start?.world)}
  ${birth?`<h2>Birth</h2><p>First record for ${link(id)}${after.person.parent!=null?` · Parent ${link(after.person.parent)} · <a class="gold" href="${turnLink(after.person.parent,t)}">Parent’s decision ↗</a>`:''}</p><p>A birth has no model call.</p>`:`<h3>${t?'Outcome':'Arrival'}</h3>`}<p class="result">${esc(after?.effect||'Pending. The world advances when every resident has chosen an action.')}</p>
@@ -760,6 +760,7 @@ async function societyPage(token,id){
  const scores=frame.people.filter(p=>p.reputation).map(p=>link(p.id)+' · '+Object.entries(p.reputation).map(([k,v])=>esc(k)+' '+signed(v)).join(' · '))
  main.innerHTML='<div class="title"><h1>'+tr('Society')+'</h1><a class="gold" href="#history/'+w.tick+'">Turn '+fmt(w.tick)+' ↗</a></div>'+
   '<p class="guide">Register opened T'+c.since+' · '+Object.keys(c.towns).length+' towns · '+c.outages.reduce((n,v)=>n+v,0)+' blackouts in '+c.outages.length+' shifts · '+(historical?'<a class="gold" href="#society">Return to live ↗</a>':'<a class="gold" href="#world/region">Freight map ↗</a>')+'</p>'+
+  (w.agency?'<p class="guide">Resident-led activities · since T'+w.agency.since+' · A menu change uses no shift. Private reflections are withheld.</p>':'')+
   '<div class="civicGrid">'+civicPanel('Noticeboard · resident claims',posts)+civicPanel('Cooperatives',groups)+
   civicPanel('Open agreements',contracts)+civicPanel('Recent outcomes',c.recent.slice().reverse().map(pact))+
   civicPanel('Reputation',scores)+civicExtras(c,w,frame.people,link)+'</div>'

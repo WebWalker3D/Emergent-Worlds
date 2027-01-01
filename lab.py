@@ -55,7 +55,7 @@ def fork(source, folder, tick=None):
                             THEN 'gods.emergency.food.export.' ELSE 'export.' END || id"""
                     # Failed calls can contain server error bodies. Only accepted decisions
                     # are required for replay and historical inference inspection.
-                    where = " AND status='accepted'" if table=='attempts' else ''
+                    where = " AND status IN ('accepted','browsed')" if table=='attempts' else ''
                     rows = old.execute('SELECT '+','.join(values)+' FROM '+table+' WHERE tick<=?'+where,(tick,))
                     db.executemany('INSERT INTO '+table+' VALUES('+','.join('?' for _ in columns)+')',rows)
             if db.execute('PRAGMA quick_check').fetchone()[0]!='ok':

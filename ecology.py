@@ -45,7 +45,7 @@ def can_haul(w,p):
             and w['stocks']['Woodlands']>=6 and w['wood']<=994)
 
 
-def options(w,p):
+def options(w,p,full=False):
     stock = w['community'].get('wildlife',{}).get(p['town'])
     if not stock:
         return {}
@@ -77,6 +77,8 @@ def options(w,p):
             new['adopt'] = ('Befriend a wild dog as a pet, 1 food now and every 12 shifts',None)
         if stock['horse']:
             new['tame'] = ('Tame a wild horse for hauling, 1 food now and every 12 shifts',None)
+    if full:
+        out.update(new)
     keys = list(new)
     if keys:
         i = (w['tick']+p['id'])%len(keys)

@@ -8,6 +8,7 @@ import random
 import re
 
 import civic
+import agency
 import ecology
 import progress
 import naming
@@ -244,6 +245,11 @@ def _choices(w, people, p):
         result.update(ecology.options(w,p))
     elif "community" in w and p["age"]>=6:
         civic.culture.options(w, people, p, {}, result)
+    if "agency" in w:
+        result = agency.menu(w,people,p,result)
+        if p.get("childless"):
+            result.pop("raise",None)
+            result.pop("adopt_ward",None)
     keys = list(result)
     rng.shuffle(keys)
     return {key: result[key] for key in keys}
@@ -511,7 +517,7 @@ def _ledger(w, p, partner):
 
 
 def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False,
-            survival=False, employment=False, community=False, incoming=None, justice=False):
+            survival=False, employment=False, community=False, incoming=None, justice=False, version=0):
     """Apply exactly one complete turn, returning effects, public events, links.
 
     Input must contain an allowed action for every resident. This preflight
@@ -527,7 +533,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     bindings, alternatives = {}, {}
     for pid, p in by_id.items():
         act = decisions[pid]["action"]
-        available = _choices(w, people, p)
+        page = decisions[pid].get('page')
+        if page and ('agency' not in w or page.split(':')[0] not in agency.domains(w,p)):
+            raise ValueError("Unavailable domain")
+        available = _choices(w, people, agency.view(p,page))
         if act not in available:
             raise ValueError(f"Invalid action {act!r} for {pid}")
         bindings[pid] = available[act][1]
@@ -537,6 +546,12 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
                 raise ValueError(f"Invalid fallback {fallback!r} for {pid}")
             alternatives[pid] = (fallback, available[fallback][1] if fallback else None)
 
+    if 'agency' in w:
+        w['agency']['entries']=[]
+        for pid,p in by_id.items():
+            page=decisions[pid].get('page')
+            if page:
+                p.update(agency.view(p,page))
     rng = random.Random(930001 + w["tick"])
     order = [by_id[i] for i in sorted(by_id)]
     rng.shuffle(order)
@@ -573,7 +588,9 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             counts[action] = counts.get(action, 0) + 1
         if social:
             before = (w['civ']['power'], w['stocks']['Orchards'], w['civ']['soil'], w['civ']['pollution'])
-        if action in ecology.ACTIONS:
+        if agency.handles(action):
+            result = agency.act(w,by_id,p,action,target,decision,messages,events,links)
+        elif action in ecology.ACTIONS:
             result = ecology.act(w,p,action)
         elif action in civic.ACTIONS or any(action in m.ACTIONS for m in civic.MODULES):
             result = civic.act(w, by_id, p, action, target, decision, messages, events, links)
@@ -625,13 +642,15 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             messages[pid].insert(0, result)
         for field in ("belief", "motivation"):
             value = (decision.get(field) or "").strip()
-            if value:
+            if value and not decision.get("page"):
                 p[field] = value
         if audit is not None:
             settled = _ledger(w, p, partner)
             audit[pid] = dict(rank=rank, seed=930001+w["tick"], target=target,
                               changes={k: [v, settled[k]] for k, v in original.items()
                                        if v != settled[k]})
+            if agency.handles(action):
+                audit[pid]['outcome']='blocked' if result.startswith('Blocked:') else 'settled'
             if pid in alternatives:
                 audit[pid].update(target=bindings[pid], blocked=blocked,
                                   fallback=fallback, fallback_target=fallback_target,
@@ -735,5 +754,6 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         ecology.finish(w,people,messages)
     if 'foreign' in w:
         civic.diplomacy.receive(w,incoming or [],events)
+    agency.finish(w,people,messages,events,version)
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}
     return effects, events, links

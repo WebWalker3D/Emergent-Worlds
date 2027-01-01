@@ -15,7 +15,7 @@ const spanishLabels = {
  Clear:'Despejado',Cloudy:'Nublado',Windy:'Ventoso',Rain:'Lluvia',Storm:'Tormenta',Snow:'Nieve',
  'Equal shares':'Reparto equitativo','Common table':'Mesa común','Private stores':'Reservas privadas',
  Irrigation:'Riego',Breakwater:'Rompeolas','Tree nursery':'Vivero',Stoneworks:'Cantería',Granary:'Granero',Bathhouse:'Casa de baños',
- World:'Mundo', Live:'En vivo', Residents:'Residentes', Technology:'Tecnología', Names:'Nombres',
+ Archive:'Archivo', Society:'Sociedad', World:'Mundo', Live:'En vivo', Residents:'Residentes', Technology:'Tecnología', Names:'Nombres',
  Chronicle:'Crónica', 'Decision log':'Registro de decisiones', 'Read only':'Solo lectura',
  'Live inference':'Inferencia en vivo', 'Live decisions':'Decisiones en vivo', 'View log':'Ver registro',
  'Watch inference':'Ver inferencia', 'Name history':'Historial de nombres', Settlements:'Asentamientos',
@@ -438,7 +438,7 @@ function healthProfile(p){
   ${p.died!=null?`<p class="epitaph">${esc(p.cause)} · <a class="gold" href="${turnLink(p.id,p.died)}">Died turn ${fmt(p.died)} ↗</a></p>`:''}
   ${meter('Health',p.health)}${meter('Nutrition',p.nutrition)}
   <small>Consecutive missed meals · ${fmt(p.hunger)}</small>
-  ${p.last_meal?`<small>Last meal · ${p.last_meal==='pantry'?'Public pantry':'Personal stores'}</small>`:''}
+  ${p.last_meal?`<small>Last meal · ${p.last_meal==='pantry'?'Public pantry':p.last_meal==='town'?'Town reserves':'Personal stores'}</small>`:''}
   ${p.vocation?`<small>Learning a trade · ${esc(p.vocation)}</small>`:''}
   <h3>Family</h3>
   <a class="gold" href="${turnLink(p.id,p.born||0)}">${p.born?'Born turn '+fmt(p.born):'Founder · Turn 0'} ↗</a>
@@ -450,6 +450,10 @@ function profile(p){
  return `<div class="card bio pad ${p.died!=null?'memorial':''}">${avatar(p,80)}<h1>${esc(p.name)}</h1><p>${esc(p.trait)} ${esc(p.role.toLowerCase())} · Age ${p.age}</p><small>${icon('pin',15)} ${label(p.place)} · ${label(p.town||'Alderfall')}</small>
   <a class="more" href="${registryLink('person:'+p.id)}">${p.former_names?.length?'Previously '+esc(p.former_names.join(', ')):'Name history'} ↗</a>
   ${healthProfile(p)}
+  ${p.guardian?'<p>Guardian · '+link(p.guardian)+'</p>':''}
+  ${p.mentor?'<p>Mentor · '+link(p.mentor)+'</p>':''}
+  ${p.savings?'<p>Savings · '+fmt(p.savings)+' coins</p>':''}
+  ${p.milestones?.length?'<h3>Milestones</h3>'+p.milestones.slice().reverse().map(m=>'<p><a class="gold" href="'+turnLink(p.id,m.tick)+'">T'+m.tick+'</a> · '+esc(m.text)+'</p>').join(''):''}
   ${p.town?`<h3>Equipment</h3><p>${p.tool?label(p.tool.name)+' · +'+p.tool.bonus+' · '+p.tool.durability+' uses left':'No tools'}</p><a class="more" href="${townLink(p.town)}">Town map ↗</a>`:''}
   <div class="personal">${[['Energy',p.energy],['Food',p.food],['Coins',p.coins]].map(([name,v])=>`<div><small>${tr(name)}</small><strong>${v}</strong></div>`).join('')}</div>
   ${p.expertise?`<h3>Expertise</h3><div class="changes">${p.expertise.map((n,i)=>`<div><span>${['Welfare','Industry','Knowledge'][i]}</span>${n}</div>`).join('')}</div>`:''}
@@ -707,7 +711,7 @@ async function historyPage(token,id){
    mapView.update({key,world:w,people,deceased:state.deceased.filter(p=>p.died<=tick),pins:key==='region'?regionPins(w,snap.people):townPins(key,w,people)})
    $('#permalink').href='#history/'+tick
    $('#permalink').textContent='Turn '+fmt(tick)+' ↗'
-   $('#news').innerHTML='<h2>Settlement bulletin</h2><p>'+esc(when(w))+' · '+snap.people.length+' residents</p>'+snap.events.map(s=>'<p>'+esc(s)+'</p>').join('')+'<a class="gold" href="#log/turn/'+tick+'">Decision records ↗</a>'
+   $('#news').innerHTML='<h2>Settlement bulletin</h2><p>'+esc(when(w))+' · '+snap.people.length+' residents</p>'+snap.events.map(s=>'<p>'+esc(s)+'</p>').join('')+'<a class="gold" href="#log/turn/'+tick+'">Decision records ↗</a>'+(w.community?' · <a class="gold" href="#society/'+tick+'">Society at T'+tick+' ↗</a>':'')
    $('#followed').innerHTML=civicPanel('Following · this browser',snap.people.filter(p=>follows.has(p.id)).map(p=>'<a class="gold" href="'+turnLink(p.id,tick)+'">'+esc(p.name)+'</a> · '+esc(p.effect)))
    if(playing&&tick<max){
     playbackTimer=setTimeout(()=>{if(token===epoch&&playing){slider.value=++tick;show()}},850)
@@ -730,34 +734,43 @@ async function historyPage(token,id){
 function civicPanel(title, rows){
  return '<section class="card pad"><h2>'+esc(title)+'</h2>'+(rows.length?rows.map(row=>'<p>'+row+'</p>').join(''):'<p class="muted">No entries yet.</p>')+'</section>'
 }
-function societyPage(){
- const c=state.world.community
- if(!c){main.innerHTML='<p class="pad">Launch with --society to enable this view after settlement.</p>';return}
+async function societyPage(token,id){
+ const historical=/^\d+$/.test(id||'')
+ const frame=historical?await fetchData('snapshot',{tick:id}):state
+ if(token!==epoch)return
+ const w=frame.world,c=w.community
+ const names=new Map(frame.people.map(p=>[p.id,p.name]))
+ const link=i=>'<a class="gold" href="'+(historical&&names.has(+i)?turnLink(i,w.tick):'#resident/'+Number(i))+'">'+esc(names.get(+i)||'Resident #'+Number(i))+'</a>'
+ if(!c){main.innerHTML='<p class="pad">Society was inactive on this turn.</p>';return}
  const pact=a=>link(a.pid)+' · '+esc(a.task)+' · '+esc(a.status)+' · '+a.pay+' coin · due T'+a.due
  const groups=Object.values(c.groups).map(g=>'<b>'+esc(g.name)+'</b> · '+esc(g.task)+' · '+g.coins+' coins<br>'+g.members.map(link).join(', '))
  const contracts=Object.entries(c.agreements).map(([pid,a])=>pact({...a,pid}))
- const posts=c.board.slice().reverse().map(n=>link(n.author)+' · '+label(n.town)+' · T'+n.tick+'<br>'+esc(n.text))
- const scores=state.people.filter(p=>p.reputation).map(p=>link(p.id)+' · '+Object.entries(p.reputation).map(([k,v])=>esc(k)+' '+signed(v)).join(' · '))
- main.innerHTML='<div class="title"><h1>Society</h1><span>Turn '+fmt(state.world.tick)+'</span></div>'+
+ const posts=c.board.slice().reverse().map(n=>link(n.author)+' · '+label(n.town,w)+' · T'+n.tick+'<br>'+esc(n.text))
+ const scores=frame.people.filter(p=>p.reputation).map(p=>link(p.id)+' · '+Object.entries(p.reputation).map(([k,v])=>esc(k)+' '+signed(v)).join(' · '))
+ main.innerHTML='<div class="title"><h1>'+tr('Society')+'</h1><a class="gold" href="#history/'+w.tick+'">Turn '+fmt(w.tick)+' ↗</a></div>'+
+  '<p class="guide">Register opened T'+c.since+' · '+Object.keys(c.towns).length+' towns · '+c.outages.reduce((n,v)=>n+v,0)+' blackouts in '+c.outages.length+' shifts · '+(historical?'<a class="gold" href="#society">Return to live ↗</a>':'<a class="gold" href="#world/region">Freight map ↗</a>')+'</p>'+
   '<div class="civicGrid">'+civicPanel('Noticeboard · resident claims',posts)+civicPanel('Cooperatives',groups)+
   civicPanel('Open agreements',contracts)+civicPanel('Recent outcomes',c.recent.slice().reverse().map(pact))+
-  civicPanel('Reputation',scores)+civicExtras(c)+'</div>'
+  civicPanel('Reputation',scores)+civicExtras(c,w,frame.people,link)+'</div>'
 }
-function civicExtras(c){
- const f=state.world.foreign
- const foreign=f?civicPanel('International relations · '+f.name,['Contacts: '+esc(f.contacts.join(', ')),'Allies: '+esc(f.allies.join(', ')),'Embargoes: '+esc(f.blocked.join(', ')),...f.reports.map(esc)]):''
+function civicExtras(c,w,people,link){
+ const label=k=>esc(publicName(k,w))
+ const f=w.foreign
+ const foreign=f?civicPanel('International relations · '+esc(f.name),['Contacts: '+esc(f.contacts.join(', ')),'Allies: '+esc(f.allies.join(', ')),'Embargoes: '+esc(f.blocked.join(', ')),...f.reports.map(esc)]):''
  const listings=Object.values(c.orders).map(o=>link(o.owner)+' · '+label(o.town)+' · '+esc(o.kind)+' · '+o.price+' coins · until T'+o.expires)
  const shops=Object.entries(c.shops).map(([id,s])=>esc(s.name)+' · '+label(s.town)+' · '+link(id)+' · '+s.shifts+' shifts · '+s.wage+' coin payroll')
  const debts=Object.entries(c.loans).map(([id,l])=>link(id)+' owes '+l.due_amount+' to '+(l.owner?link(l.owner):'treasury')+' by T'+l.due)
  const freight=s=>'<a class="gold" href="'+turnLink(s.carrier,s.start)+'">Dispatch ↗</a> · '+link(s.carrier)+' · '+label(s.origin)+' → '+label(s.dest)+' · '+s.amount+' '+esc(s.item)+' · '+esc(s.mode)+' · T'+s.start+'–'+(s.delivered||s.arrival)
- const towns=Object.entries(c.towns).map(([name,t])=>'<b>'+label(name)+'</b> · '+t.forest+'% forest · '+t.battery+' backup<br>'+Object.entries(t.stock).map(([r,v])=>esc(r)+' '+v).join(' · ')+'<br>'+Object.entries(t.buildings).map(([b,x])=>esc(b)+' '+x.condition+'% · '+link(x.builder)).join('<br>'))
- const laws=Object.entries(c.councils).map(([name,g])=>'<b>'+label(name)+'</b> · '+g.funds+' coins · '+(g.steward?link(g.steward):'vacant')+' · election T'+g.next+'<br>'+['autonomy','grid_pay','conservation','open_trade'].filter(k=>g[k]).join(', ')+(g.motion?'<br>Motion: '+esc(g.motion.policy)+' → '+g.motion.value+' until T'+g.motion.end:''))
+ const towns=Object.entries(c.towns).map(([name,t])=>'<b>'+label(name)+'</b> · '+people.filter(p=>p.town===name).length+' residents · level '+w.lands[name].level+' · founded T'+w.lands[name].founded+'<br>'+t.forest+'% forest · '+t.battery+' backup<br>'+Object.entries(t.stock).map(([r,v])=>esc(r)+' '+v).join(' · ')+'<br>'+Object.entries(t.buildings).map(([b,x])=>esc(b)+' '+x.condition+'% · '+link(x.builder)).join('<br>'))
+ const laws=Object.entries(c.councils).map(([name,g])=>'<b>'+label(name)+'</b> · '+g.funds+' coins · '+(g.steward?link(g.steward):'vacant')+' · election T'+g.next+'<br>Candidates · '+(g.candidates.map(link).join(', ')||'none')+' · '+Object.keys(g.ballots).length+' ballots'+'<br>'+['autonomy','grid_pay','conservation','open_trade'].filter(k=>g[k]).join(', ')+(g.motion?'<br>Motion: '+esc(g.motion.policy)+' → '+g.motion.value+' until T'+g.motion.end:''))
  const claims=Object.values(c.cases).map(r=>'T'+r.tick+' · '+link(r.actor)+' → '+link(r.victim)+' · '+esc(r.stage))
  const deals=Object.values(c.treaties).map(d=>label(d.origin)+' ↔ '+label(d.partner)+(d.active?' · active':' · proposed'))
  const library=Object.values(c.library).map(b=>'<b>'+esc(b.kind)+'</b> by '+link(b.author)+' · T'+b.tick+' · '+b.readers+' readers<br>'+esc(b.text))
  const customs=Object.values(c.customs).map(b=>esc(b.name)+' · '+link(b.founder)+' · '+b.followers.length+' participants')
  const resolutions=c.resolutions.map(r=>esc(r.group)+' · '+esc(r.key)+' → '+esc(r.value)+' · '+(r.passed?'passed':'rejected'))
- return foreign+civicPanel('Member resolutions',resolutions)+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
+ const elections=(c.elections||[]).slice().reverse().map(e=>'T'+e.tick+' · '+label(e.town)+' · '+(e.winner?link(e.winner):'No winner')+' · '+Object.keys(e.ballots).length+' ballots')
+ const votes=c.votes.slice().reverse().map(v=>'T'+v.end+' · '+label(v.town)+' · '+esc(v.policy)+' → '+v.value+' · '+(v.passed?'passed':'rejected'))
+ return foreign+civicPanel('Elections',elections)+civicPanel('Legislation',votes)+civicPanel('Member resolutions',resolutions)+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
 }
 
@@ -766,7 +779,7 @@ async function render(){
  const token=++epoch, [view,id,t]=route()
  try{
   if(view==='history')await historyPage(token,id)
-  else if(view==='society')societyPage()
+  else if(view==='society')await societyPage(token,id)
   else if(view==='people')directory()
   else if(view==='live')livePage()
   else if(view==='lands')landsPage()
@@ -911,7 +924,7 @@ async function poll(){
    const [view,id,t]=route()
    const advanced=state.world.tick!==last.world.tick
    if(view==='world')dashboard()
-   else if(view==='society'&&advanced)societyPage()
+   else if(view==='society'&&advanced&&!id)await societyPage(epoch)
    else if(view==='live')livePage()
    else if(view==='resident') {
     if(advanced&&!pageBefore)await render()

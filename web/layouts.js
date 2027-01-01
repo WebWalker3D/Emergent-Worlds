@@ -427,9 +427,10 @@
     if (L.ship && (era >= 5 || has('steam', 3))) add('steamship', ...L.ship, [era], {moves: 2, scale: 1.25});
     for (const [stage, k, x, y, a, scale] of L.extra) if (era >= stage)
       add(k, x, y, a, {scale: k === 'turbine' ? 1 : scale || 1.3, foot: k === 'arches' ? null : [k === 'rampart' ? 0 : 9, 6], ...(k === 'turbine' && {moves: 12})});
+    const train = !world.community || world.community.freight.some(s => s.mode === 'train' && (s.origin === town || s.dest === town));
     if (has('rail', 3) && L.rail) {
       add('tracks', L.rail[0], L.rail[2], [L.rail[1] - L.rail[0]], {floor: true});
-      add('train', L.rail[0], L.rail[2] + 8, [era, has('steam', 3)], {moves: 2, scale: 1.15, run: L.rail[1] - L.rail[0]});
+      if (train) add('train', L.rail[0], L.rail[2] + 8, [era, has('steam', 3)], {moves: 2, scale: 1.15, run: L.rail[1] - L.rail[0]});
     }
     if (has('grid', 4)) for (const line of L.poles) add('powerGrid', line[0], line[1], [line.map((n, i) => n - line[i % 2])]);
     if (era >= 4 && L.cars) for (const path of L.cars) for (let i = 0; i < 4; i++)
@@ -617,7 +618,7 @@
       w: W, h: H, biome, era, tier, level, capital, layout: L, places: L.places, props, water, road, lava, ice, soil, haze, stores,
       winter: biome === 'Snow' || (world.season || '').toLowerCase() === 'winter' && biome !== 'Volcano' && biome !== 'Coast',
       season: (world.season || 'spring').toLowerCase(), blocked, spots, route,
-      key: JSON.stringify([town, biome, level, era, world.season, Object.keys(known || {}).sort(), !!known, progress, stores, fruit, soil,
+      key: JSON.stringify([train, town, biome, level, era, world.season, Object.keys(known || {}).sort(), !!known, progress, stores, fruit, soil,
         graves, era >= 6 ? [civ.pads, civ.flights] : 0]),
     };
   };

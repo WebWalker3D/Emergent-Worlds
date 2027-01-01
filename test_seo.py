@@ -215,7 +215,7 @@ class PublicSearchTests(unittest.TestCase):
             self.assertEqual(len(fields), 2)
             self.assertIn(fields[1], progress.CATALOG)
         else:
-            self.assertIn(view, {"world", "live", "people", "progress", "log", "names", "lands", "chronicle"})
+            self.assertIn(view, {"world", "live", "people", "progress", "log", "names", "lands", "chronicle", "history", "society"})
 
     def test_internal_urls_and_navigation_from_home(self):
         edges = defaultdict(set)

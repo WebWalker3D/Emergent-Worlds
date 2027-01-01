@@ -303,3 +303,18 @@ class ContinuityTests(unittest.TestCase):
         self.assertEqual(w['civ']['power'],9)
         self.assertEqual(stock['wood'],0)
         self.assertEqual(w['wood'],0)
+
+    def test_population_limit_and_housing_costs(self):
+        import survival
+        w, people = world()
+        site=w['lands']['Alderfall']
+        site.update(level=6,capacity=140)
+        self.assertNotIn('housing',society.options(w,people,people[0]))
+        w['life']['target']=1000
+        w.update(wood=50,stone=50)
+        settle(w,people,{1:'housing'})
+        self.assertEqual((site['capacity'],w['wood'],w['stone']),(148,42,42))
+        site['capacity']=1100
+        w['life']['target']=1100
+        self.assertTrue(survival._vacancy(w,[people[0]]*999,people[0]))
+        self.assertFalse(survival._vacancy(w,[people[0]]*1000,people[0]))

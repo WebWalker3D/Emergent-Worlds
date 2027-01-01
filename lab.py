@@ -14,6 +14,7 @@ import archive
 import records
 import diagnostics
 import society
+import survival
 import verify
 
 
@@ -42,6 +43,9 @@ def fork(source, folder, tick=None):
         with closing(create(folder)) as db:
             archive.initialize(db,society.genesis)
             with db:
+                if old.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='population_limits'").fetchone():
+                    db.executemany('INSERT INTO population_limits VALUES(?,?)',
+                                   old.execute('SELECT tick,cap FROM population_limits WHERE tick<=?',(tick,)))
                 for table in ('worlds','frames','attempts','names','ledger','gifts'):
                     db.execute('DELETE FROM '+table)
                     columns = [r['name'] for r in db.execute('PRAGMA table_info('+table+')')]
@@ -113,6 +117,7 @@ def scenario(definition, seed):
         w['information'] = 'local'
     if definition.get('growth'):
         w['growth'] = True
+        w['growth_limit'] = survival.MAX_POPULATION
     return w, people
 
 

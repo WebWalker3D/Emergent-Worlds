@@ -13,6 +13,7 @@ import threading
 
 import archive
 import gifts
+import survival
 
 PAGE = Path(__file__).with_name("web") / "keeper.html"
 
@@ -86,16 +87,18 @@ class Handler(BaseHTTPRequestHandler):
                 people = [p for p in archive.residents(db, world['tick']) if not p.get('died')]
                 records = gifts.history(db)
                 speed = archive.speed(db)
+                pending_cap = archive.population_change(db, world['tick']+1)
                 counts = dict(db.execute("SELECT status,count(*) FROM attempts WHERE tick=? GROUP BY status",
                                          (world['tick']+1,)))
         except (sqlite3.Error, TypeError):
             return self.reply(503, {"error": "The world is starting. Please try again shortly."})
         self.reply(200, dict(world=world, people=people, resources=gifts.RESOURCES,
                              personal=gifts.PERSONAL, gifts=records, speed=speed,
+                             pending_cap=pending_cap, default_cap=survival.TARGET, max_cap=survival.MAX_POPULATION,
                              ready=counts.get('accepted',0), active=counts.get('running',0)))
 
     def do_POST(self):
-        if self.path not in ('/api/gifts','/api/speed'):
+        if self.path not in ('/api/gifts','/api/speed','/api/population'):
             return self.reply(404, {"error": "Unknown page."})
         if not self.authorized():
             return
@@ -106,6 +109,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(413, {"error": "Invalid request length."})
         try:
             body = json.loads(self.rfile.read(int(length)))
+            if self.path == '/api/population':
+                if (not isinstance(body,dict) or set(body)!={'cap'} or type(body['cap']) is not int
+                        or not 1 <= body['cap'] <= survival.MAX_POPULATION):
+                    raise ValueError(f"Choose a whole number from 1 to {survival.MAX_POPULATION}.")
+                with closing(archive.connect()) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    world = archive.latest(db)
+                    tick = world['tick'] + 1
+                    if not world.get('growth') and body['cap']==world.get('life',{}).get('target',survival.TARGET):
+                        db.execute("DELETE FROM population_limits WHERE tick=?", (tick,))
+                    else:
+                        db.execute("INSERT OR REPLACE INTO population_limits VALUES(?,?)", (tick,body['cap']))
+                    pending = archive.population_change(db,tick)
+                return self.reply(200, dict(pending_cap=pending,tick=tick))
             if self.path == '/api/speed':
                 if (not isinstance(body,dict) or set(body)!={'speed'} or
                         not isinstance(body['speed'],str) or body['speed'] not in archive.SPEEDS):

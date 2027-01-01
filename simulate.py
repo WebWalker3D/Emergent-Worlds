@@ -362,6 +362,7 @@ def turn(db, pool, incoming=None):
                 if activating:
                     gifts.announce(db, world, events)
                 gifts.remember(receipts, effects)
+                store.apply_population_change(db, world, events)
                 store.save(db, world, people, choices, effects, events, links, audit)
                 pacer.record(db)
                 heartbeat(db, 'Settled')

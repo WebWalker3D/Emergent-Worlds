@@ -6,6 +6,7 @@ import time
 import zlib
 from pathlib import Path
 import gifts
+import survival
 
 DB = Path(os.environ.get('EW_DB',Path(__file__).with_name('alder.sqlite3'))).resolve()
 MODEL = 'Qwen3-4B-Instruct-2507-Q4_K_M'
@@ -35,6 +36,24 @@ def speed(db):
     return db.execute("SELECT speed FROM clock_control WHERE id=1").fetchone()[0]
 
 
+def population_change(db, tick):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='population_limits' AND type='table'").fetchone():
+        return None
+    row = db.execute("SELECT cap FROM population_limits WHERE tick=?", (tick,)).fetchone()
+    return row[0] if row else None
+
+
+def apply_population_change(db, world, events):
+    cap = population_change(db, world['tick'])
+    if cap is not None:
+        if not 1 <= cap <= survival.MAX_POPULATION:
+            raise ValueError("Invalid population limit")
+        world.pop('growth', None)
+        world.pop('growth_limit', None)
+        world['life']['target'] = cap
+        events.append(f"The owner set the living population limit to {cap}.")
+
+
 def initialize(db, genesis):
     db.executescript("""
     PRAGMA journal_mode=WAL;
@@ -57,6 +76,8 @@ def initialize(db, genesis):
         id INTEGER PRIMARY KEY, tick INTEGER, subject TEXT, pid INTEGER, data BLOB);
     CREATE INDEX IF NOT EXISTS name_history ON names(subject,id);
     CREATE UNIQUE INDEX IF NOT EXISTS chosen ON attempts(tick,pid) WHERE status='accepted';
+    CREATE TABLE IF NOT EXISTS population_limits(
+        tick INTEGER PRIMARY KEY CHECK(tick>0), cap INTEGER NOT NULL CHECK(cap>=1));
     CREATE TABLE IF NOT EXISTS clock_control(
         id INTEGER PRIMARY KEY CHECK(id=1),
         speed TEXT NOT NULL CHECK(speed IN ('full','half','quarter','pause')),

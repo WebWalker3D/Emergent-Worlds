@@ -61,7 +61,7 @@ execution can vary. Use versioned model tags and record weight hashes separately
 A plan may use source and tick instead of scenarios. Already active civic rules
 persist on every fork. For a control use an earlier snapshot. Fresh scenarios
 support population (2–100), food, wood, stone, treasury, randomize_traits and
-growth (bed-limited expansion up to 300). Each run uses a separate model cache.
+growth (bed-limited expansion up to 1,000 for new experiments). Each run uses a separate model cache.
 
 ## Linked civilizations
 

@@ -163,3 +163,29 @@ class KeeperTests(unittest.TestCase):
         pacer.last=600
         self.assertAlmostEqual(pacer.delay('quarter',600),1.56)
         self.assertEqual(pacer.delay('full',600),0)
+
+    def test_population_limit_is_private_deferred_and_replayable(self):
+        from test_records import fake
+        import lab
+        path=self.owner+'/api/population'
+        self.assertEqual(self.request(path,{'cap':1000},False)[0],401)
+        self.assertEqual(self.request(path,{'cap':1000},Origin=self.public)[0],403)
+        self.assertEqual(self.request(self.public+'/api/population',{'cap':1000})[0],501)
+        for invalid in (0,1001,True,1.5,'100',None):
+            self.assertEqual(self.request(path,{'cap':invalid})[0],400)
+        with simulate.futures.ThreadPoolExecutor(2) as pool, patch('simulate.infer',side_effect=fake):
+            simulate.turn(self.db,pool)
+            self.assertEqual(archive.latest(self.db)['life']['target'],100)
+            self.assertEqual(self.request(path,{'cap':150})[0],200)
+            self.assertEqual(self.request(path,{'cap':1000})[0],200)
+            archive.initialize(self.db,society.genesis)
+            self.assertEqual(archive.latest(self.db)['life']['target'],100)
+            self.assertEqual(archive.population_change(self.db,2),1000)
+            simulate.turn(self.db,pool)
+            self.assertEqual(archive.latest(self.db)['life']['target'],1000)
+            self.assertEqual(self.request(path,{'cap':25})[0],200)
+            simulate.turn(self.db,pool)
+            self.assertEqual(archive.latest(self.db)['life']['target'],25)
+            self.assertEqual(len(archive.residents(self.db,3)),100)
+        verify.verify(self.db)
+        lab.fork(archive.DB,archive.DB.parent/'branch',2)

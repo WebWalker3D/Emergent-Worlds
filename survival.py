@@ -6,7 +6,8 @@ The first boundary enables these rules prospectively for an existing world.
 import random
 
 YEAR = 112                      # four turns per day, four seven-day seasons
-TARGET = 100
+TARGET = 100                      # default living population limit
+MAX_POPULATION = 1000             # absolute ceiling, including growth scenarios
 ACTIONS = {"forage", "call", "learn", "raise"}
 
 
@@ -114,14 +115,18 @@ def context(w, people, p):
     return detail
 
 
+def population_limit(w):
+    if w.get('growth'):
+        # Pre-setting experiments used a 300-person ceiling. Preserve their replay.
+        return min(MAX_POPULATION, w.get('growth_limit', 300),
+                   sum(t['capacity'] for t in w.get('lands',{}).values()))
+    return min(MAX_POPULATION, w['life']['target'])
+
+
 def _vacancy(w, people, p):
     town = p.get("town", "Alderfall")
     capacity = w.get("lands", {}).get(town, {}).get("capacity", TARGET)
-    if w.get('growth'):
-        target = min(300, sum(t['capacity'] for t in w.get('lands',{}).values()))
-    else:
-        target = w["life"]["target"]
-    return (len(people) < target
+    return (len(people) < population_limit(w)
             and sum(q.get("town", "Alderfall") == town for q in people) < capacity)
 
 
@@ -238,7 +243,7 @@ def finish(w, people, babies, messages, events, links, missed):
     life = w["life"]
     tick = w["tick"] + 1
     if w.get('growth'):
-        life['target'] = min(300,sum(t['capacity'] for t in w.get('lands',{}).values()))
+        life['target'] = population_limit(w)
     life.update(year=tick//YEAR + 1, missed=missed)
     living, dead = {}, []
     for p in sorted(people, key=lambda q:q["id"]):

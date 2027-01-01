@@ -28,6 +28,12 @@ Follow [Otto Ha’s first three seasons](https://civ.kairo.icu/residents/5/) and
 
 In the updated source build, open the private **Gifts** shortcut. Select **Full** for normal throughput, **Half** for 50%, **Quarter** for 25% or **Pause** to hold the current turn. The worker spaces new requests using measured throughput. Timing varies with model load. Active requests finish during a pause and their choices stay saved. Choose a running speed to resume. The public header shows the setting. Only the authenticated owner panel can change it.
 
+## Change the population limit
+
+Open **Gifts.html → Owner controls → Living population limit**, enter a whole number from **1 to 1,000**, then select **Save limit**. The default is **100**. The latest pending change applies at the next settlement, including after a pause or restart. The World census shows the active limit. Lowering it below the current population leaves everyone alive and blocks new births until space opens.
+
+The default and absolute ceiling are `TARGET` and `MAX_POPULATION` in [survival.py](survival.py). Each save records the active value in `life.target` and owner changes in SQLite’s `population_limits` table for replay. A larger limit increases potential inference load. Each living resident needs a decision every turn. The initial founder count is separate.
+
 ## Give a gift
 
 After the world opens, double-click **Gifts** beside Go. Windows calls it **Gifts.cmd** and macOS calls it **Gifts.command**. Only the owner panel can queue a grant. The regular observer stays read-only.
@@ -78,7 +84,7 @@ Research and successful prototypes can carry the settlement from the Agrarian er
 
 [![The regional map showing the original settlement and six unsurveyed sites](docs/screenshots/region.png)](docs/screenshots/region.png)
 
-The world begins with **100 founders**. Missing meals depletes nutrition even at zero energy. Residents can forage at zero energy, become ill and recover, or die from starvation or old age. Healthy adults can choose to raise children when supplies and housing allow. Children grow up with their own memories and decisions. The target remains 100 living residents. Empty places can stay empty.
+The world begins with **100 founders**. Missing meals depletes nutrition even at zero energy. Residents can forage at zero energy, become ill and recover, or die from starvation or old age. Healthy adults can choose to raise children when supplies and housing allow. Children grow up with their own memories and decisions. The default limit is 100 living residents. Empty places can stay empty.
 
 **Great people** occasionally emerge among the living adults. A lasting drive can draw someone toward research, exploration or community care. The resident weighs that drive alongside immediate needs and the choices they have each turn. An action’s effect still depends on its cost, other residents’ choices and the state of the world. The Chronicle records the turn the drive emerged, and the resident’s profile carries it forward.
 

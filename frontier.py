@@ -7,8 +7,9 @@ slots. No research, migration or production happens simply by waiting.
 from collections import Counter
 
 import progress
+import survival
 
-ACTIONS = {"craft", "survey", "found", "develop", "migrate", "tend"}
+ACTIONS = {"housing", "craft", "survey", "found", "develop", "migrate", "tend"}
 # biome, local specialty, output per worker, survey points needed
 LANDS = {
     "Alderfall": ("River", "food", 6, 0),
@@ -100,6 +101,8 @@ def _price(bill):
 
 
 def _bill(action, target):
+    if action == "housing":
+        return {"wood": 8, "stone": 8}
     if action == "craft":
         return TOOLS[target][2]
     if action == "found":
@@ -172,6 +175,13 @@ def employment_report(w):
     return " Last shift's production: " + " ".join(lines) if lines else ""
 
 
+def housing_needed(w, town):
+    limit = w.get('growth_limit', w.get('life',{}).get('target',survival.TARGET))
+    return (town != 'Orbit' and w['lands'][town]['level'] >= MAX_LEVEL
+            and limit > survival.TARGET
+            and sum(site['capacity'] for site in w['lands'].values()) < min(limit, survival.MAX_POPULATION))
+
+
 def options(w, people, p):
     """Rotate destinations by resident and tick, independent of storage order."""
     if p["energy"] < 15:
@@ -182,6 +192,8 @@ def options(w, people, p):
     if not p["tool"] and (kit := _craft(w)):
         bonus, uses, bill = TOOLS[kit]
         choices["craft"] = (f"Make {kit} for {_price(bill)}: +{bonus} gathering/building for {uses} uses", kit)
+    if housing_needed(w,town) and progress.can(w,_bill("housing",town)):
+        choices["housing"] = ("Add 8 beds for 8 wood, 8 stone and 15 energy",town)
     bill = _bill("develop", town)
     if site["level"] < MAX_LEVEL and progress.can(w, bill):
         wear_note = " and 1 tool charge" if p["tool"] else ""
@@ -263,6 +275,12 @@ def act(w, people, p, action, target, events):
             return f"{target} filled up. Stayed in {p['town']} without spending resources."
         result = f"Moved from {p['town']} to {target}."
         p.update(town=target, place="Commons")
+    elif action == "housing":
+        if not housing_needed(w,target):
+            return "Housing demand already met. Nothing spent."
+        site["capacity"] += 8
+        result = f"{p['name']} added 8 beds in {target}, now {site['capacity']} beds."
+        events.append(result)
     elif action == "develop":
         if site["level"] >= MAX_LEVEL:
             return f"{target} reached its final building level before work began."

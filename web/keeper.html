@@ -187,6 +187,16 @@ dialog button{padding:12px 17px}
       </div>
       <p class="soft" id="clockNote" role="status"></p>
     </section>
+    <form class="card pad" id="population" style="margin-top:18px">
+      <div class="row spread"><h2>Living population limit</h2><small id="census"></small></div>
+      <label for="cap" id="capLabel">Maximum residents</label>
+      <div class="row">
+        <input type="number" id="cap" required min="1" step="1" style="min-width:0">
+        <button type="submit" style="white-space:nowrap">Save limit</button>
+      </div>
+      <p class="hint">Changes take effect after settlement. Raising the limit allows voluntary births if beds and food are available. Lowering it never removes residents. More residents mean longer turns.</p>
+      <p id="capStatus" class="gold" role="status"></p>
+    </form>
     <p id="notice" role="status"></p>
     <div class="layout">
       <section class="card">
@@ -441,6 +451,36 @@ dialog button{padding:12px 17px}
   }
   each('[data-filter]',b=>b.onclick=()=>{filter=b.dataset.filter;updateHistory();});
 
+  const cap=$('#cap');
+  let editingCap=false;
+  cap.oninput=()=>{editingCap=true;};
+  function showCap(){
+    const current=state.world.life?.target??state.default_cap;
+    cap.max=state.max_cap;
+    if(!editingCap)cap.value=state.pending_cap??current;
+    text('#capLabel','1–'+number(state.max_cap)+' residents · default '+number(state.default_cap));
+    text('#census',number(state.people.length)+' living · limit '+number(current));
+    if(!editingCap)text('#capStatus',state.pending_cap==null?'':'Pending limit of '+number(state.pending_cap)+' at T'+(state.world.tick+1));
+  }
+  $('#population').onsubmit=async e=>{
+    e.preventDefault();
+    const button=$('#population button');
+    cap.disabled=button.disabled=true;
+    ++revision;
+    try{
+      const result=await api('/api/population',{cap:cap.valueAsNumber});
+      if(!result.ok)throw new Error(result.data.error);
+      editingCap=false;
+      state.pending_cap=result.data.pending_cap;
+      showCap();
+      if(state.pending_cap==null)text('#capStatus','Current limit retained.');
+    }catch{
+      text('#capStatus','Could not confirm the limit. Check the value and retry.');
+    }finally{
+      cap.disabled=button.disabled=false;
+      refresh();
+    }
+  };
   let adjusting=false;
   function showClock(){
     each('[data-speed]',b=>b.setAttribute('aria-pressed',String(b.dataset.speed===state.speed)));
@@ -477,6 +517,7 @@ dialog button{padding:12px 17px}
       if (!result.ok) throw new Error();
       const first=!state;
       state=result.data;
+      showCap();
       showClock();
       online=true;
       const w=state.world;

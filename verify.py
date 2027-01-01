@@ -67,6 +67,7 @@ def verify(db, start=1, backfill=False):
         if activating:
             gifts.announce(db, prior, events)
         gifts.remember(receipts, effects)
+        store.apply_population_change(db, prior, events)
         if prior != expected:
             raise ValueError(f'Turn {tick} does not reproduce the saved world')
         if json.loads(saved['events']) != events:

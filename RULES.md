@@ -1,6 +1,6 @@
 # Life in Alderfall
 
-Alderfall starts with 100 residents. The target is 100 living residents. Deaths open places that residents can choose to fill by raising children. Everyone has a name, age, trade, trait, belief, motivation, location, energy, food, coins and a personal set of relationships. Initial relationships include two neighbors and someone from another district. All residents share a model, but each has a separate prompt and history.
+Alderfall starts with 100 residents. The default limit is 100 living residents. The owner can change it to 1–1,000 at a settlement boundary. Deaths open places that residents can choose to fill by raising children. Everyone has a name, age, trade, trait, belief, motivation, location, energy, food, coins and a personal set of relationships. Initial relationships include two neighbors and someone from another district. All residents share a model, but each has a separate prompt and history.
 
 ## Reading a turn
 
@@ -141,6 +141,8 @@ No survey, founding, migration or construction is ever automatic. Opportunities 
 Crafting makes a personal kit from available materials. Stone, bronze, steel and powered kits last 5, 8, 12 and 15 uses and add 1, 2, 2 and 3 units respectively to eligible work. Successful gathering, surveying, construction or public project work can use a charge. Kits travel with the owner and can wear out. A survey requires a kit, bronze tools or writing. The volcanic region opens to surveys from the Industrial era.
 
 A fully surveyed land site takes 12 wood and 8 stone to found. Its founder moves there. Other residents can migrate when there is room. New ground towns have eight beds and an orbital settlement has four. Each building tier up to six adds another eight or four beds, a local job and two energy on rest. Local jobs contribute each town's specialty to common stores. Races for housing or sites resolve before charging the moving resident any materials or energy.
+
+When the population limit exceeds available housing, residents in tier-six ground towns can choose a housing shift. Eight timber, eight stone and 15 energy add eight beds without adding production slots. Beds remain after a limit reduction.
 
 Orbital settlement requires all three space technologies, a successful satellite launch, a completed survey, another 16 spacecraft sections, 8 power, 4 parts and 4 metal. Later arrivals spend 2 power and a part. Returning to land costs only the usual 15 energy for travel. Orbital residents still have individual pages and participate in society. Ground harvesting and mining are unavailable in orbit.
 

@@ -1,0 +1,14 @@
+{
+  "seed": 429,
+  "turns": 12,
+  "replications": 2,
+  "parallel": 2,
+  "models": [
+    {"backend": "ollama", "model": "qwen3.5:4b", "society": false},
+    {"backend": "ollama", "model": "qwen3.5:4b", "society": true}
+  ],
+  "scenarios": [
+    {"population": 20, "food": 40, "randomize_traits": true},
+    {"population": 20, "food": 400, "randomize_traits": true}
+  ]
+}

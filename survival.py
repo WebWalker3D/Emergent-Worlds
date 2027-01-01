@@ -117,7 +117,11 @@ def context(w, people, p):
 def _vacancy(w, people, p):
     town = p.get("town", "Alderfall")
     capacity = w.get("lands", {}).get(town, {}).get("capacity", TARGET)
-    return (len(people) < w["life"]["target"]
+    if w.get('growth'):
+        target = min(300, sum(t['capacity'] for t in w.get('lands',{}).values()))
+    else:
+        target = w["life"]["target"]
+    return (len(people) < target
             and sum(q.get("town", "Alderfall") == town for q in people) < capacity)
 
 
@@ -233,6 +237,8 @@ def finish(w, people, babies, messages, events, links, missed):
     """Apply birthdays and death after the last action, then distribute estates."""
     life = w["life"]
     tick = w["tick"] + 1
+    if w.get('growth'):
+        life['target'] = min(300,sum(t['capacity'] for t in w.get('lands',{}).values()))
     life.update(year=tick//YEAR + 1, missed=missed)
     living, dead = {}, []
     for p in sorted(people, key=lambda q:q["id"]):

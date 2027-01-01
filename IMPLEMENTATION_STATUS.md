@@ -42,3 +42,23 @@ Archive supports shareable #history/NUMBER links, recorded town map playback,
 settlement bulletins, favorites on this browser, action counts and 48-turn charts.
 Profiles show a clickable graph of the ten strongest bonds. Society renders
 town reserves, open agreements, public texts and recent outcomes.
+
+## Lab
+
+Use `python3 lab.py fork /path/alder.sqlite3 new-folder --tick 42` to extract and
+replay a settled prefix, then `python3 go.py --data new-folder --society`. Only
+accepted requests are included. Private gift IDs are replaced. The snapshot
+still contains full simulation prompts, replies and memories. Review before sharing.
+No public download endpoint is enabled.
+
+Use `python3 lab.py export /path/alder.sqlite3 metrics.jsonl` or
+`python3 lab.py run experiment.example.json new-results`. The example assumes
+an installed Ollama model and makes real inference calls. Each result row
+describes the final shift. Each run folder contains the full metric series.
+Use a trusted plan and server. A manifest records Python source hashes and
+configuration. Request seeds match by trial, tick, resident and attempt, but model
+execution can vary. Use versioned model tags and record weight hashes separately.
+A plan may use source and tick instead of scenarios. Already active civic rules
+persist on every fork. For a control use an earlier snapshot. Fresh scenarios
+support population (2–100), food, wood, stone, treasury, randomize_traits and
+growth (bed-limited expansion up to 300). Each run uses a separate model cache.

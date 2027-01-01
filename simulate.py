@@ -18,6 +18,8 @@ import gifts
 import survival
 
 COMMUNITY = False
+RUN_TURNS = 0
+RUN_SEED = None
 PARALLEL = max(1, min(16, int(os.environ.get('EW_PARALLEL','16'))))
 ENDPOINT = f"http://127.0.0.1:{int(os.environ.get('EW_MODEL_PORT','17880'))}/completion"
 # Spanish system prompt and Ollama support adapted from sentarou/Emergent-Worlds.
@@ -37,7 +39,8 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         memories = [dict(m, memory=m['memory'][:128]) for m in memories]
     choices = society.options(world, people, p)
     keys = list(choices)
-    seed = random.randrange(2**31)
+    seed = (random.randrange(2**31) if RUN_SEED is None else
+            random.Random(f"{RUN_SEED}:{world['tick']}:{p['id']}:{attempt}").randrange(2**31))
     random.Random(seed).shuffle(keys)
     when = f"{world['season']} day {world['day']}, {world['phase']}, {world['weather']}"
     text = [when, f"{p['name']}, {p['age']}, {p['trait']} {p['role']} at {p['place']}",
@@ -280,6 +283,7 @@ def main():
     lock = lock_file(store.DB.with_suffix('.lock'))
     db = store.connect()
     store.initialize(db, lambda: society.genesis(great_people=True, ruleset=2))
+    remaining = RUN_TURNS
     delay = 5
     with futures.ThreadPoolExecutor(PARALLEL) as pool:
         while True:
@@ -288,11 +292,21 @@ def main():
                     heartbeat(db, 'Paused · low disk space')
                 time.sleep(30)
             elif (settled := turn(db, pool)) is None:
+                if RUN_TURNS:
+                    return
                 time.sleep(30)
             elif settled:
+                if RUN_TURNS:
+                    remaining -= 1
+                    if not remaining:
+                        return
+                    delay = 5
+                    continue
                 delay = 5
                 time.sleep(4)
             else:
+                if RUN_TURNS and delay>=40:
+                    raise RuntimeError('Experiment paused after repeated incomplete calls. Save retained.')
                 with db:
                     heartbeat(db, 'Retrying failed requests')
                 time.sleep(delay)

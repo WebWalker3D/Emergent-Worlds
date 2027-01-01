@@ -206,6 +206,7 @@ def run(args, directory, http, savedir):
                     status(f'Acceleration unavailable ({e}). Trying CPU mode.')
             env=dict(os.environ,EW_DB=str(archive.DB),EW_PARALLEL=str(slots),
                      EW_MODEL_PORT=str(port),EW_MODEL_KEY=key)
+        env.update(EW_RUN_TURNS=str(args.turns or 0), EW_RUN_SEED='' if args.seed is None else str(args.seed))
         env.update(EW_COMMUNITY=str(int(args.society)), EW_BACKEND=args.backend, EW_RESIDENT_LANGUAGE=args.resident_language)
         status('Opening the saved world…')
         worker=child_process(command,env=env)
@@ -213,6 +214,9 @@ def run(args, directory, http, savedir):
         failures=[]
         while True:
             if worker.poll() is not None:
+                if args.turns and worker.returncode==0:
+                    status('Experiment complete.')
+                    return
                 raise RuntimeError('The simulation stopped. Check the Go console for details.')
             if not Browser.ready and archive.DB.exists():
                 try:
@@ -225,7 +229,7 @@ def run(args, directory, http, savedir):
                     pass
                 if Browser.ready:
                     status(f'Watching at http://127.0.0.1:{http.server_port}/ · Press Ctrl+C to stop.')
-                    if not args.test_model:
+                    if not args.test_model and not args.turns:
                         private = services.enter_context(keeper.desktop(directory))
                         status(f'Private gift controls: open {private} · Do not share this file.')
                         if args.gifts and not args.no_browser:
@@ -264,6 +268,8 @@ def run(args, directory, http, savedir):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--turns',type=int,help='stop after N additional settled turns or extinction')
+    parser.add_argument('--seed',type=int,help='paired decision sampling seed')
     parser.add_argument('--society', action='store_true',
                         help='enable persistent civic rules at the next settlement')
     parser.add_argument('--cpu',action='store_true',help='use only the CPU')
@@ -282,6 +288,8 @@ def main():
     parser.add_argument('--resident-language', choices=('en','es'), default='en',
                         help='language requested for resident responses')
     args=parser.parse_args()
+    if args.turns is not None and (args.turns<1 or args.test_model or args.gifts or args.self_test):
+        parser.error('--turns needs a positive count and cannot be combined with gifts or self-tests')
     if args.backend == 'ollama':
         if not args.model or not args.model.strip() or args.cpu:
             parser.error('Ollama requires --model NAME and manages its own CPU/GPU settings.')
@@ -350,6 +358,8 @@ if __name__=='__main__':
     if sys.argv[1:]==['--worker']:
         # Terminate immediately on parent shutdown, even with a model call in
         # flight. The next worker recovers the unfinished attempt from SQLite.
+        simulate.RUN_TURNS = int(os.environ.get('EW_RUN_TURNS',0))
+        simulate.RUN_SEED = os.environ.get('EW_RUN_SEED') or None
         simulate.COMMUNITY = os.environ.get('EW_COMMUNITY') == '1'
         simulate.RESIDENT_LANGUAGE = os.environ.get('EW_RESIDENT_LANGUAGE', 'en')
         if os.environ.get('EW_BACKEND') == 'ollama':

@@ -127,6 +127,30 @@ python3 go.py
 
 For a remote world, run `ssh -N -L 17881:127.0.0.1:17881 user@your-server` on your own computer and visit `http://127.0.0.1:17881/`. Keep the observer and model bound to loopback. The observer exposes the full simulated history to anyone with access.
 
+### Optional Ollama backend
+
+Running `python3 go.py` still uses the bundled llama.cpp setup and Qwen3-4B-Instruct-2507 Q4_K_M. To use an existing Ollama server, start it and choose a locally installed chat model that supports structured output. For example, if you have `qwen3.5:4b` installed, try a temporary world first.
+
+```sh
+python3 go.py --backend ollama --model qwen3.5:4b --test-model
+python3 go.py --backend ollama --model qwen3.5:4b --data ~/ollama-world
+```
+
+Go checks installed tags before starting the worker. It never pulls a missing Ollama model or stops your server. The default base URL is `http://127.0.0.1:11434`. Use `--ollama-url` only with a trusted server that may receive resident prompts and memories. Ollama starts with four parallel requests. Try `--parallel 1` on smaller machines. The observer shows the selected model and backend, and each archived request retains its own settings. Use separate data directories for model comparisons. Resuming a save preserves choices already accepted in the current turn.
+
+### Spanish observer labels and resident responses
+
+```sh
+python3 go.py --language es --resident-language en
+python3 go.py --resident-language es --data ~/mundo
+```
+
+Both flags default to English and work independently with either backend. `--language es` translates the main navigation, dashboard labels, action names and common place labels. Help text, some controls and the private gift panel remain in English. `--resident-language es` uses a Spanish system prompt asking for Spanish responses. Simulation context and action descriptions remain in English. Keys, custom names and previously saved memories are preserved.
+
+### Contributor credit
+
+Thanks to [sentarou](https://github.com/sentarou) for pioneering the Ollama integration and Spanish localization in [their Emergent Worlds fork](https://github.com/sentarou/Emergent-Worlds/pull/1). We adapted their model checks, structured streaming support, Spanish system prompt and interface translations from commits [ff44e6a](https://github.com/sentarou/Emergent-Worlds/commit/ff44e6a) and [dc46a79](https://github.com/sentarou/Emergent-Worlds/commit/dc46a79).
+
 ## License
 
 [Emergent Worlds by Blaine Bouvier](https://github.com/WebWalker3D/Emergent-Worlds) is released under the [Common Public Attribution License 1.0](LICENSE). See Exhibit B for the attribution notice. The separately downloaded model and inference engine retain their respective licenses.

@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from urllib.parse import urlsplit
 import webbrowser
 from contextlib import ExitStack
 from html import escape
@@ -38,6 +39,23 @@ def check_windows_runtime():
                                    f'x64 Redistributable from {VC_RUNTIME} and reopen Go.') from exc
 
 
+def check_ollama(url, model):
+    """Resolve an installed tag before opening the save. Adapted from sentarou."""
+    parts = urlsplit(url)
+    if (parts.scheme not in ('http', 'https') or not parts.hostname
+            or parts.username is not None or parts.query or parts.fragment):
+        raise ValueError('Use an HTTP(S) Ollama base URL without credentials, query or fragment.')
+    try:
+        with urllib.request.urlopen(url + '/api/tags', timeout=10) as response:
+            installed = {entry['name'] for entry in json.load(response)['models']}
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise RuntimeError(f'Cannot list models at {url}. Is Ollama running? {exc}') from exc
+    for candidate in (model, model + ':latest'):
+        if candidate in installed:
+            return candidate
+    raise RuntimeError(f'Model {model!r} is missing from {url}. Install it with ollama pull {model}.')
+
+
 class Browser(observer.Handler):
     status = "Preparing the simulation…"
     ready = False
@@ -56,7 +74,7 @@ class Browser(observer.Handler):
         <img src="/mark.svg" width="52" alt=""><h1>Emergent Worlds</h1>
         <strong>{escape(self.status).replace(VC_RUNTIME, f'<a style="color:#efca88" href="{VC_RUNTIME}">Microsoft</a>')}</strong>
         {'' if self.failed else '<p><progress></progress></p>'}
-        <p>On first launch, Go downloads the model and inference engine.
+        <p>With the default backend, Go downloads the model and inference engine.
         Keep the Go window open while you watch. Your world is saved on this computer.</p>
         <p><a style="color:inherit" href="https://github.com/WebWalker3D/Emergent-Worlds">Emergent Worlds by Blaine Bouvier</a></p></html>""".encode()
         self.send_response(200)
@@ -165,21 +183,30 @@ def run(args, directory, http, savedir):
     frozen=getattr(sys,'frozen',False)
     command=[sys.executable]+([] if frozen else [str(Path(__file__).resolve())])+['--worker']
     try:
-        for cpu in ([True] if args.cpu else [False, True]):
-            try:
-                bundle=bootstrap.prepare(directory,status,cpu=cpu)
-                backend=bundle[2]
-                slots=args.parallel or {'cpu':2,'cuda':8,'metal':4}[backend]
-                logpath=directory/'engine.log'
-                with logpath.open('wb') as log:
-                    engine=start_engine(bundle,slots,port,key,log)
-                break
-            except (OSError,RuntimeError,ValueError) as e:
-                if cpu or ('backend' in locals() and backend=='cpu'):
-                    raise
-                status(f'Acceleration unavailable ({e}). Trying CPU mode.')
-        env=dict(os.environ,EW_DB=str(archive.DB),EW_PARALLEL=str(slots),
-                 EW_MODEL_PORT=str(port),EW_MODEL_KEY=key)
+        if args.backend == 'ollama':
+            url = args.ollama_url.rstrip('/')
+            status('Checking installed Ollama models…')
+            archive.MODEL = check_ollama(url, args.model)
+            env = dict(os.environ, EW_DB=str(archive.DB), EW_PARALLEL=str(args.parallel or 4),
+                       EW_OLLAMA_URL=url, EW_MODEL=archive.MODEL)
+            env.pop('EW_MODEL_KEY', None)
+        else:
+            for cpu in ([True] if args.cpu else [False, True]):
+                try:
+                    bundle=bootstrap.prepare(directory,status,cpu=cpu)
+                    backend=bundle[2]
+                    slots=args.parallel or {'cpu':2,'cuda':8,'metal':4}[backend]
+                    logpath=directory/'engine.log'
+                    with logpath.open('wb') as log:
+                        engine=start_engine(bundle,slots,port,key,log)
+                    break
+                except (OSError,RuntimeError,ValueError) as e:
+                    if cpu or ('backend' in locals() and backend=='cpu'):
+                        raise
+                    status(f'Acceleration unavailable ({e}). Trying CPU mode.')
+            env=dict(os.environ,EW_DB=str(archive.DB),EW_PARALLEL=str(slots),
+                     EW_MODEL_PORT=str(port),EW_MODEL_KEY=key)
+        env.update(EW_BACKEND=args.backend, EW_RESIDENT_LANGUAGE=args.resident_language)
         status('Opening the saved world…')
         worker=child_process(command,env=env)
         started=time.monotonic()
@@ -214,13 +241,13 @@ def run(args, directory, http, savedir):
                         row=db.execute('SELECT response FROM attempts WHERE id=?',(first['id'],)).fetchone()
                         reply=archive.unpack(row[0])
                         if reply['usage']['completion_tokens'] > 0 and reply['chunks']:
-                            status('Verified 100 residents and a live, recorded Qwen3 decision.')
+                            status('Verified 100 residents and a live, recorded model decision.')
                             return
                 finally:
                     db.close()
                 if time.monotonic()-started>300:
                     raise RuntimeError('Timed out waiting for a model decision.')
-            if engine.poll() is not None:
+            if engine is not None and engine.poll() is not None:
                 failures=[ts for ts in failures if time.monotonic()-ts<90]
                 if len(failures)>=3:
                     raise RuntimeError('Repeated engine failures. Restart with --cpu --parallel 1.')
@@ -246,7 +273,21 @@ def main():
     parser.add_argument('--self-test',action='store_true')
     parser.add_argument('--test-model',action='store_true',
                         help='download and run the model for one decision in a temporary world')
+    parser.add_argument('--backend', choices=('llama.cpp','ollama'), default='llama.cpp')
+    parser.add_argument('--model', help='installed Ollama model name or tag')
+    parser.add_argument('--ollama-url', help='Ollama base URL (default http://127.0.0.1:11434)')
+    parser.add_argument('--language', choices=('en','es'), default='en', help='observer labels')
+    parser.add_argument('--resident-language', choices=('en','es'), default='en',
+                        help='language requested for resident responses')
     args=parser.parse_args()
+    if args.backend == 'ollama':
+        if not args.model or not args.model.strip() or args.cpu:
+            parser.error('Ollama requires --model NAME and manages its own CPU/GPU settings.')
+        args.ollama_url = args.ollama_url or 'http://127.0.0.1:11434'
+    elif args.model is not None or args.ollama_url is not None:
+        parser.error('--model and --ollama-url require --backend ollama')
+    observer.BACKEND = args.backend
+    observer.LANGUAGE = args.language
     if args.self_test:
         return self_test()
     if args.test_model:
@@ -283,7 +324,8 @@ def main():
             if not args.no_browser:
                 webbrowser.open(url)
             try:
-                check_windows_runtime()
+                if args.backend == 'llama.cpp':
+                    check_windows_runtime()
                 if args.test_model:
                     with tempfile.TemporaryDirectory(dir=directory) as temp:
                         run(args,directory,http,Path(temp))
@@ -306,6 +348,10 @@ if __name__=='__main__':
     if sys.argv[1:]==['--worker']:
         # Terminate immediately on parent shutdown, even with a model call in
         # flight. The next worker recovers the unfinished attempt from SQLite.
+        simulate.RESIDENT_LANGUAGE = os.environ.get('EW_RESIDENT_LANGUAGE', 'en')
+        if os.environ.get('EW_BACKEND') == 'ollama':
+            archive.MODEL = os.environ['EW_MODEL']
+            simulate.OLLAMA_URL = os.environ['EW_OLLAMA_URL'] + '/api/chat'
         simulate.main()
         sys.exit()
     closing_now=False

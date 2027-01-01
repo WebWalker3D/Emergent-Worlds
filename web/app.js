@@ -5,7 +5,31 @@ const places = {Orchards:'food',Woodlands:'wood',Quarry:'stone',Market:'market',
 const tabs = {world:['world','World'],live:['pulse','Live'],people:['people','Residents'],progress:['rise','Technology'],names:['book','Names'],chronicle:['clock','Chronicle'],log:['log','Decision log']}
 const actions = {craft:'Craft',survey:'Survey',found:'Found town',develop:'Expand',tend:'Produce',migrate:'Move',rename:'Rename',propose:'Propose',support:'Support',oppose:'Oppose',study:'Research',explore:'Research',apply:'Prototype',restore:'Restore',generate:'Power',smelt:'Smelt',fabricate:'Fabricate',assemble:'Assemble',launch:'Launch',harvest:'Harvest',log:'Cut timber',mine:'Mine',fish:'Fish',rest:'Rest',build:'Build',visit:'Visit',talk:'Talk',seek:'Meet',vote:'Vote',steal:'Steal',trade:'Trade',share:'Share',arrival:'Arrival'}
 Object.assign(actions,{forage:'Forage',raise:'Raise a child',call:'Ask for food',learn:'Learn',birth:'Birth'})
-const tag = a => `<span class="tag ${esc(a)}">${esc(actions[a]||a)}</span>`
+// Spanish labels adapted from sentarou. Keep simulation keys and user names intact.
+const spanishActions = {craft:'Elaborar',survey:'Explorar',found:'Fundar pueblo',develop:'Ampliar',tend:'Producir',migrate:'Mudarse',rename:'Renombrar',propose:'Proponer',support:'Apoyar',oppose:'Oponerse',study:'Investigar',explore:'Investigar',apply:'Prototipar',restore:'Restaurar',generate:'Generar electricidad',smelt:'Fundir',fabricate:'Fabricar',assemble:'Ensamblar',launch:'Lanzar',harvest:'Cosechar',log:'Talar',mine:'Extraer',fish:'Pescar',rest:'Descansar',build:'Construir',visit:'Visitar',talk:'Conversar',seek:'Reunirse',vote:'Votar',steal:'Robar',trade:'Comerciar',share:'Compartir',arrival:'Llegada'}
+Object.assign(spanishActions,{forage:'Recolectar',raise:'Criar un hijo',call:'Pedir comida',learn:'Aprender',birth:'Nacimiento'})
+const spanishLabels = {
+ Orchards:'Huertos',Woodlands:'Bosques',Quarry:'Cantera',Market:'Mercado',Commons:'Plaza',Harbor:'Puerto',Orbit:'Órbita',
+ Morning:'Mañana',Afternoon:'Tarde',Evening:'Atardecer',Night:'Noche',
+ Spring:'Primavera',Summer:'Verano',Autumn:'Otoño',Winter:'Invierno',
+ Clear:'Despejado',Cloudy:'Nublado',Windy:'Ventoso',Rain:'Lluvia',Storm:'Tormenta',Snow:'Nieve',
+ 'Equal shares':'Reparto equitativo','Common table':'Mesa común','Private stores':'Reservas privadas',
+ Irrigation:'Riego',Breakwater:'Rompeolas','Tree nursery':'Vivero',Stoneworks:'Cantería',Granary:'Granero',Bathhouse:'Casa de baños',
+ World:'Mundo', Live:'En vivo', Residents:'Residentes', Technology:'Tecnología', Names:'Nombres',
+ Chronicle:'Crónica', 'Decision log':'Registro de decisiones', 'Read only':'Solo lectura',
+ 'Live inference':'Inferencia en vivo', 'Live decisions':'Decisiones en vivo', 'View log':'Ver registro',
+ 'Watch inference':'Ver inferencia', 'Name history':'Historial de nombres', Settlements:'Asentamientos',
+ 'Technology & growth':'Tecnología y crecimiento', 'Town jobs':'Empleos', 'Great people':'Grandes figuras',
+ Population:'Población', Food:'Alimentos', Timber:'Madera', Stone:'Piedra', Treasury:'Tesoro',
+ Energy:'Energía', Coins:'Monedas', Year:'Año', Day:'Día', Turn:'Turno', Living:'Habitantes',
+ 'Missed meals':'Comidas omitidas', Foraged:'Recolectadas', Critical:'En estado crítico',
+ Births:'Nacimientos', Deaths:'Muertes', Ended:'Finalizado', Retrying:'Reintentando', Paused:'En pausa',
+ Memorial:'Memorial', 'All actions':'Todas las acciones', 'Available actions':'Acciones disponibles'
+}
+const tr = key => state?.language==='es' && Object.hasOwn(spanishLabels,key) ? spanishLabels[key] : key
+const actionText = key => (state?.language==='es'?spanishActions:actions)[key] || key
+const modelLabel = () => state?.model ? esc(state.model)+' · '+esc(state.backend||'llama.cpp') : ''
+const tag = a => `<span class="tag ${esc(a)}">${esc(actionText(a))}</span>`
 const greatTag = p => p.great?`<span class="tag greatPerson">${esc(p.great.title)}</span>`:''
 const fmt = n => Number(n).toLocaleString('en-US')
 const signed = n => n>0?'+'+n:String(n)
@@ -17,7 +41,7 @@ const raw = (title,data,open=false) => `<details ${open?'open':''}><summary>${es
 const time = ts=>new Date(ts*1000).toLocaleTimeString('en-GB',{hour12:false})
 const stamp = ts=>new Date(ts*1000).toLocaleString()
 const turnLink = (id,t)=>`#turn/${id}/${t}`
-const when = w=>`Day ${w.day} · ${w.phase} · ${w.season} · ${w.weather}`
+const when = w=>`${tr('Day')} ${w.day} · ${tr(w.phase)} · ${tr(w.season)} · ${tr(w.weather)}`
 // Identities outlive individuals. The next stream can also arrive before its roster.
 const roster = new Map()
 const person = id => roster.get(+id) || {id:+id,name:'Resident #'+Number(id),role:''}
@@ -36,7 +60,7 @@ async function fetchData(path,params={}){
  return res.json()
 }
 const publicName=(key,w=state.world)=>w.names?.labels?.[key]??key
-const label=(key,w)=>esc(publicName(key,w))
+const label=(key,w)=>esc(publicName(key,w)===key ? tr(key) : publicName(key,w))
 const home=()=>publicName('Alderfall')
 const registryLink=key=>'#names/'+encodeURIComponent(key)
 const townLink=key=>'#world/'+encodeURIComponent(key)
@@ -51,12 +75,12 @@ function nameEvent(r){
  const who=person(r.pid)
  return `<article class="logRow">
  <a href="#resident/${r.pid}">${avatar(who,42)}</a>
- <div><div class="row"><b>${esc(r.old)} → ${esc(r.new||'No name')}</b>${tag(r.status)}<small>Turn ${fmt(r.tick)}</small></div>
+ <div><div class="row"><b>${esc(r.old)} → ${esc(r.new||'No name')}</b>${tag(r.status)}<small>${tr('Turn')} ${fmt(r.tick)}</small></div>
  <p class="result">${esc(r.detail)}</p>
  ${['support','oppose','failed','expired','rejected'].includes(r.status)?`<p>${esc(r.reason)}</p>`:''}
  <div class="recordLinks"><a href="${turnLink(r.pid,r.tick)}">${esc(who.name)} · Turn ${r.tick} ↗</a>
  ${r.pid!==r.proposer||r.tick!==r.origin?`<a href="${turnLink(r.proposer,r.origin)}">Proposal · Turn ${r.origin} ↗</a>`:''}
- <a href="${registryLink(r.key)}">Name history ↗</a>
+ <a href="${registryLink(r.key)}">${tr('Name history')} ↗</a>
  ${r.yes+r.no?`<small>${r.yes} for · ${r.no} against</small>`:''}</div></div></article>`
 }
 async function registry(token){
@@ -67,7 +91,7 @@ async function registry(token){
  const open=Object.values(names?.pending||{}).filter(b=>!key||key===b.key)
  const fields=Object.entries(names?.labels||{}).filter(([k])=>!state.world.lands?.[k]||state.world.lands[k].founded!=null)
  const choice=(k,v,original)=>`<option value="${esc(k)}" ${key===k?'selected':''}>${esc(v)}${original&&v!==original?' · originally '+esc(original):''}</option>`
- main.innerHTML=`<div class="title"><h1>Name history</h1><small>Stable identities · Original names retained</small></div>
+ main.innerHTML=`<div class="title"><h1>${tr('Name history')}</h1><small>Stable identities · Original names retained</small></div>
  <div class="filters"><select aria-label="Name history" id="subject"><option value="">All names</option>
  <optgroup label="Places, works and discoveries">${fields.map(([k,v])=>choice(k,v,k)).join('')}</optgroup>
  <optgroup label="Residents">${residents.map(p=>choice('person:'+p.id,p.name,p.original_name)).join('')}</optgroup></select></div>
@@ -113,7 +137,7 @@ function mapNav(w){
  return `<div class="mapNav">
  <a href="#world/region" class="${current==='region'?'selected':''}">${icon('world',16)} Region</a>
  ${Object.entries(w.lands).filter(([,l])=>l.founded!=null).map(([k])=>`<a class="${k===current?'selected':''}" href="${townLink(k)}">${label(k)} · ${population(k).length}</a>`).join('')}
- <a href="#lands">Settlements ${icon('arrow',15)}</a></div>`
+ <a href="#lands">${tr('Settlements')} ${icon('arrow',15)}</a></div>`
 }
 const blockedReason={jobs:'All jobs filled',storage:'Storage full',supplies:'Insufficient supplies'}
 function jobRow(name,entry){
@@ -140,7 +164,7 @@ function jobReport(w,focus,expanded=false){
    <summary>By town · ${selected.length}</summary>${rows}</details>`
  }
  return `<section class="card jobReport" aria-label="Town jobs for turn ${fmt(w.tick)}">
-  <div class="jobHeading"><b>${icon('build',18)}Town jobs</b><small>${focus?'Last shift · ':''}Turn ${fmt(w.tick)}</small>
+  <div class="jobHeading"><b>${icon('build',18)}${tr('Town jobs')}</b><small>${focus?'Last shift · ':''}${tr('Turn')} ${fmt(w.tick)}</small>
    <a href="#log/produce/${w.tick}">Produce log · All towns ${icon('arrow',15)}</a></div>
   ${content}
   ${focus?'':'<small class="jobNote">Capacity reflects the end of the shift. Each rejection counts once, under the first reason that blocked production.</small>'}
@@ -154,7 +178,7 @@ function townCard(key,l){
  <p>${esc(l.biome)} · ${esc(l.resource)}</p>
  ${founded?`<div class="changes"><div><span>Population</span>${residents.length} / ${l.capacity}</div><div><span>Building tier</span>${l.level}</div></div>
  <p>${l.level>=6?'Largest buildings complete':`Construction · ${l.work} / ${l.required}`}</p>${bar(l.level>=6?1:l.work,l.level>=6?1:l.required)}
- ${state.world.employment?.[key]?`<div class="townJobs"><h3>Town jobs · Turn ${fmt(state.world.tick)}</h3>${jobRow(publicName(key),state.world.employment[key])}</div>`:''}
+ ${state.world.employment?.[key]?`<div class="townJobs"><h3>${tr('Town jobs')} · Turn ${fmt(state.world.tick)}</h3>${jobRow(publicName(key),state.world.employment[key])}</div>`:''}
  <div class="recordLinks"><a href="${townLink(key)}">Town map ↗</a><a href="${registryLink(key)}">Names ↗</a>
  ${l.founder?`<a href="${turnLink(l.founder,l.founded)}">Founded by ${esc(person(l.founder).name)} · Turn ${l.founded} ↗</a>`:'<small>Original settlement</small>'}</div>
  <div class="townPeople">${residents.map(p=>`<a href="#resident/${p.id}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${avatar(p,28)}</a>`).join('')}</div>`:
@@ -165,7 +189,7 @@ function landsPage(){
  if(!lands){main.innerHTML='<p class="pad">Waiting for regional records.</p>';return}
  const focus=decodeURIComponent(route()[1]||'')
  const ordered=Object.entries(lands).sort(([a],[b])=>Number(b===focus)-Number(a===focus))
- main.innerHTML=`<div class="title"><h1>Settlements</h1><a class="more" href="#world/region">${icon('world')} View region</a></div>
+ main.innerHTML=`<div class="title"><h1>${tr('Settlements')}</h1><a class="more" href="#world/region">${icon('world')} View region</a></div>
  <p class="guide">Surveys reveal new terrain. Founding a town, constructing buildings and moving between settlements are voluntary. Residents share public stores and can meet people in their own town. Population counts include living residents only.</p>
  <div class="townGrid">${ordered.map(([k,l])=>townCard(k,l)).join('')}</div>`
 }
@@ -173,9 +197,9 @@ function landsPage(){
 function navigation(){
  const tab=route()[0]
  activeTab=tab==='lands'?'world':tab==='invention'?'progress':tab==='resident'?'people':tab==='turn'?'log':tab
- $('nav').innerHTML=Object.entries(tabs).map(([k,[ic,t]])=>`<a href="#${k}" ${k===activeTab?'aria-current="page"':''}>${icon(ic)}${t}</a>`).join('')
- $('#readonly').innerHTML=icon('eye',16)+'Read only'
- $('footer').innerHTML=`<span>${icon('brain',16)} Qwen3-4B-Instruct-2507 · Q4_K_M</span><span><a href="https://github.com/WebWalker3D/Emergent-Worlds" target="_blank" rel="noopener noreferrer">Emergent Worlds by Blaine Bouvier</a></span>`
+ $('nav').innerHTML=Object.entries(tabs).map(([k,[ic,t]])=>`<a href="#${k}" ${k===activeTab?'aria-current="page"':''}>${icon(ic)}${tr(t)}</a>`).join('')
+ $('#readonly').innerHTML=icon('eye',16)+tr('Read only')
+ $('footer').innerHTML=`<span>${icon('brain',16)} ${modelLabel()}</span><span><a href="https://github.com/WebWalker3D/Emergent-Worlds" target="_blank" rel="noopener noreferrer">Emergent Worlds by Blaine Bouvier</a></span>`
 }
 const conditionTag=p=>p.condition?`<span class="tag condition ${esc(p.condition)}">${esc(p.condition)}</span>`:''
 function census(w){
@@ -186,20 +210,20 @@ function census(w){
  const greatPeople=state.people.filter(p=>p.great).length
  return `<div class="wellbeing card">
   <div class="census">
-   <b>${icon('pulse',19)} Year ${fmt(life.year)}</b>
-   <a href="#people">Living <strong>${fmt(state.people.length)} / ${fmt(life.target)}</strong></a>
-   <a href="#people/hunger" title="${fmt(missed)} living residents with a missed meal streak">Missed meals <strong class="${life.missed?'down':''}">${fmt(life.missed)}</strong></a>
-   <span>Foraged <strong>${fmt(life.gathered)}</strong></span>
-   <a href="#people/critical">Critical <strong class="${critical?'down':''}">${fmt(critical)}</strong></a>
-   <a href="#people/descendants">Births <strong>${fmt(life.births)}</strong></a>
-   <a href="#people/memorial">Deaths <strong>${fmt(life.deaths)}</strong></a>
-   ${greatPeople?`<a href="#people/great">Great people <strong>${fmt(greatPeople)}</strong></a>`:''}
+   <b>${icon('pulse',19)} ${tr('Year')} ${fmt(life.year)}</b>
+   <a href="#people">${tr('Living')} <strong>${fmt(state.people.length)} / ${fmt(life.target)}</strong></a>
+   <a href="#people/hunger" title="${fmt(missed)} living residents with a missed meal streak">${tr('Missed meals')} <strong class="${life.missed?'down':''}">${fmt(life.missed)}</strong></a>
+   <span>${tr('Foraged')} <strong>${fmt(life.gathered)}</strong></span>
+   <a href="#people/critical">${tr('Critical')} <strong class="${critical?'down':''}">${fmt(critical)}</strong></a>
+   <a href="#people/descendants">${tr('Births')} <strong>${fmt(life.births)}</strong></a>
+   <a href="#people/memorial">${tr('Deaths')} <strong>${fmt(life.deaths)}</strong></a>
+   ${greatPeople?`<a href="#people/great">${tr('Great people')} <strong>${fmt(greatPeople)}</strong></a>`:''}
   </div>
   <details class="lifeGuide"><summary>Health &amp; family rules</summary>
    <div><p><b>Meals.</b> One ration restores 8 nutrition and, at 56 nutrition or higher, 4 health. A missed meal costs 12 nutrition and up to 12 energy. Hunger continues at zero energy. Poor nutrition reduces yields and rest. Zero health is fatal.</p>
    <p><b>Getting food.</b> Residents eat from personal stores first, then the pantry. Talking about a meal moves no food. Someone must harvest, fish or share. On land, anyone aged six or older with no food can forage one ration per turn from local stocks, even at zero energy.</p>
    <p><b>Generations.</b> A year lasts 112 turns. Healthy, supplied adults can choose to raise a child when a bed is free and the population is below target. Children can ask for food, learn skills from age six and start work at 18. Residents can die of starvation or old age. The <a class="gold" href="#people/memorial">memorial</a> preserves their records.</p></div>
-   <small>Missed meals and foraging reflect the last settled turn. Births and deaths are cumulative since turn ${fmt(life.since)}.</small>
+   <small>${tr('Missed meals')} and foraging reflect the last settled turn. Births and deaths are cumulative since turn ${fmt(life.since)}.</small>
   </details>
  </div>`
 }
@@ -216,7 +240,7 @@ function lifeEvents(w){
 function metrics(w){
  return [['people','Population',state.people.length],['food','Food',w.food],['wood','Timber',w.wood],['stone','Stone',w.stone],['treasury','Treasury',w.treasury]].map(([k,name,v])=>{
  const diff=k==='people'?(w.tick&&w.life?v-livingAt(w.tick-1):null):v-state.history.at(-2)?.[k]
- return `<div title="${k==='people'?'Residents':'Public stores · change since previous turn'}"><span class="statIcon ${k}">${icon(k,22)}</span><div><small>${name}</small><strong>${fmt(v)}</strong>${diff?`<small class="delta ${diff<0?'down':''}">${signed(diff)}</small>`:''}</div></div>`
+ return `<div title="${k==='people'?'Residents':'Public stores · change since previous turn'}"><span class="statIcon ${k}">${icon(k,22)}</span><div><small>${tr(name)}</small><strong>${fmt(v)}</strong>${diff?`<small class="delta ${diff<0?'down':''}">${signed(diff)}</small>`:''}</div></div>`
  }).join('')
 }
 function liveRows(){
@@ -246,10 +270,10 @@ async function invention(key,token){
  if(token!==epoch)return
  const [research,prototype]=state.world.civ.research[key]||[0,0]
  main.innerHTML=`<div class="trace">
- <a class="crumb" href="#progress">${icon('back',16)} Technology & growth</a>
+ <a class="crumb" href="#progress">${icon('back',16)} ${tr('Technology & growth')}</a>
  <section class="card pad"><h1>${label(item.name)}</h1><p>${item.benefit}</p>
  <div class="changes"><div>Research · ${research} / ${item.theory}</div><div>Prototype · ${prototype} / ${item.trials}</div><div>${state.development.prices[item.era]} per prototype action</div></div>
- </section>${block('people','Contributions & attempts',history.rows.map(r=>`<a class="logRow" href="${turnLink(r.pid,r.tick)}">${avatar(person(r.pid))}<div><div class="row"><b>${esc(person(r.pid).name)}</b>${tag(r.action)}<small>Turn ${r.tick} · Action ${r.rank}</small></div><p>${esc(r.effect)}</p></div>${icon('next',16)}</a>`).join('')||'<p class="pad">No attempts yet.</p>',`<small>${history.rows.length} records</small>`)}
+ </section>${block('people','Contributions & attempts',history.rows.map(r=>`<a class="logRow" href="${turnLink(r.pid,r.tick)}">${avatar(person(r.pid))}<div><div class="row"><b>${esc(person(r.pid).name)}</b>${tag(r.action)}<small>${tr('Turn')} ${r.tick} · Action ${r.rank}</small></div><p>${esc(r.effect)}</p></div>${icon('next',16)}</a>`).join('')||'<p class="pad">No attempts yet.</p>',`<small>${history.rows.length} records</small>`)}
  </div>`
 }
 
@@ -277,7 +301,7 @@ function science(){
   ${c.last_flight?`<a class="more" href="${turnLink(c.last_flight.pid,c.last_flight.tick)}">Last flight · ${c.last_flight.success?'Reached orbit':'Launch failed'} ↗</a>`:''}</section>`}
   </section>`
  })
- main.innerHTML=`<div class="title"><h1>Technology & growth</h1><small>Day ${w.day} · Turn ${w.tick} settled</small></div>
+ main.innerHTML=`<div class="title"><h1>${tr('Technology & growth')}</h1><small>${tr('Day')} ${w.day} · Turn ${w.tick} settled</small></div>
  <div class="eras">${info.eras.map((e,i)=>`<button class="${i===c.era?'active':i<c.era?'done':''}" data-cmd="stage" data-id="${i}">${e}</button>`).join('')}</div>
  <section class="card pad pressure"><div class="row"><h2>${icon('rise')}${eraName(w)} era</h2><small>Since turn ${c.since}</small></div>
  ${info.pressure.map(s=>`<p>${esc(s)}</p>`).join('')}
@@ -298,14 +322,14 @@ function dashboard(){
       <div class="tools right">${btn('layers','layers','Toggle labels and residents') }${btn('expand','expand','Expand map')}</div>
      </div>
      <section class="card metrics"></section></div>
-     <section class="card feed"><div class="heading"><h2>${icon('pulse',21)}Live decisions</h2><a class="more" href="#log">View log ${icon('arrow',16)}</a></div><a class="preview" href="#live"><b>Watch inference →</b><div id="preview">Waiting for the model…</div></a><div id="feed"></div></section>
+     <section class="card feed"><div class="heading"><h2>${icon('pulse',21)}${tr('Live decisions')}</h2><a class="more" href="#log">${tr('View log')} ${icon('arrow',16)}</a></div><a class="preview" href="#live"><b>${tr('Watch inference')} →</b><div id="preview">Waiting for the model…</div></a><div id="feed"></div></section>
     </div><div id="eraStrip"></div><div class="dashboard lower"></div>`
  }
  updateGiftNotice()
  const clockIcon=['Evening','Night'].includes(w.phase)?'moon':'sun'
- $('#date').innerHTML=`<h1>Day ${fmt(w.day)}</h1><span class="season">${icon('leaf')}${w.season}</span><span>${icon(clockIcon)}${w.phase}</span><span>${icon(w.weather==='Clear'?'sun':'cloud')}${w.weather}</span>`
+ $('#date').innerHTML=`<h1>${tr('Day')} ${fmt(w.day)}</h1><span class="season">${icon('leaf')}${tr(w.season)}</span><span>${icon(clockIcon)}${tr(w.phase)}</span><span>${icon(w.weather==='Clear'?'sun':'cloud')}${tr(w.weather)}</span>`
  const total=turnTotal()
- $('#progress').innerHTML=total?`<b>Turn ${fmt(w.tick+1)}</b>${bar(state.progress,total)}<span>${fmt(state.progress)}/${fmt(total)} decided</span>`:`<a class="gold" href="#people/memorial">${emptyWorld}</a>`
+ $('#progress').innerHTML=total?`<b>${tr('Turn')} ${fmt(w.tick+1)}</b>${bar(state.progress,total)}<span>${fmt(state.progress)}/${fmt(total)} decided</span>`:`<a class="gold" href="#people/memorial">${emptyWorld}</a>`
  if(!total)$('#preview').textContent='No model calls pending'
  if($('#map').dataset.tick!==String(w.tick)){
   $('#mapNav').innerHTML=mapNav(w)
@@ -341,14 +365,14 @@ function directory(){
  const filtersVersion=`${!!life}/${great}`
  if($('#residents')?.dataset.filtersVersion!==filtersVersion){
   const search=$('.filters input')?.value||''
-  main.innerHTML=`<div class="title"><h1>${memorial?'Memorial':'Residents'} <small id="count" aria-live="polite"></small></h1><div class="rosterTabs"></div></div>
+  main.innerHTML=`<div class="title"><h1>${tr(memorial?'Memorial':'Residents')} <small id="count" aria-live="polite"></small></h1><div class="rosterTabs"></div></div>
    <div class="filters"><label>${icon('search')}<input type="search" placeholder="Search by name or ID" aria-label="Search by name or ID"></label>
    <select aria-label="Location" id="location"><option value="">All locations</option>${placeOptions(Object.keys(places),scope)}</select>
    <select aria-label="Town" id="town"></select><select aria-label="Role" id="role"></select>
    ${!memorial&&life?`<select aria-label="Health" id="condition"><option value="">All conditions</option>
    <option value="missed" ${scope==='hunger'?'selected':''}>Missed a meal</option>${filterOptions(['Healthy','Hungry','Malnourished','Ill','Critical'],scope==='critical'?'Critical':null)}</select>`:''}
    ${life?`<select aria-label="Generation" id="generation"><option value="">All generations</option><option value="founders">Founders</option><option value="descendants" ${scope==='descendants'?'selected':''}>Born here</option></select>`:''}
-   ${great?`<select aria-label="Great people" id="great-person"><option value="">All profiles</option><option value="great" ${scope==='great'?'selected':''}>Great people</option></select>`:''}
+   ${great?`<select aria-label="Great people" id="great-person"><option value="">All profiles</option><option value="great" ${scope==='great'?'selected':''}>${tr('Great people')}</option></select>`:''}
    </div><div id="residents" data-filters-version="${filtersVersion}"></div>`
   $('.filters input').value=search
   $('.filters').oninput=directory
@@ -356,7 +380,7 @@ function directory(){
  const town=$('#town'),place=$('#location'),role=$('#role')
  const health=$('#condition')?.value,generation=$('#generation')?.value,greatOnly=$('#great-person')?.value
  if(town.dataset.tick!==String(state.world.tick)){
-  $('.rosterTabs').innerHTML=life||state.deceased.length?`<a href="#people" ${memorial?'':'aria-current="page"'}>Living · ${fmt(state.people.length)}</a><a href="#people/memorial" ${memorial?'aria-current="page"':''}>Memorial · ${fmt(state.deceased.length)}</a>`:''
+  $('.rosterTabs').innerHTML=life||state.deceased.length?`<a href="#people" ${memorial?'':'aria-current="page"'}>${tr('Living')} · ${fmt(state.people.length)}</a><a href="#people/memorial" ${memorial?'aria-current="page"':''}>Memorial · ${fmt(state.deceased.length)}</a>`:''
   const towns=Object.keys(state.world.lands||{}).filter(k=>state.world.lands[k].founded!=null)
   town.innerHTML='<option value="">All towns</option>'+placeOptions(towns,town.dataset.tick?town.value:decodeURIComponent(region||''))
   place.innerHTML='<option value="">All locations</option>'+placeOptions(Object.keys(places),place.value)
@@ -426,7 +450,7 @@ function profile(p){
   <a class="more" href="${registryLink('person:'+p.id)}">${p.former_names?.length?'Previously '+esc(p.former_names.join(', ')):'Name history'} ↗</a>
   ${healthProfile(p)}
   ${p.town?`<h3>Equipment</h3><p>${p.tool?label(p.tool.name)+' · +'+p.tool.bonus+' · '+p.tool.durability+' uses left':'No tools'}</p><a class="more" href="${townLink(p.town)}">Town map ↗</a>`:''}
-  <div class="personal">${[['Energy',p.energy],['Food',p.food],['Coins',p.coins]].map(([name,v])=>`<div><small>${name}</small><strong>${v}</strong></div>`).join('')}</div>
+  <div class="personal">${[['Energy',p.energy],['Food',p.food],['Coins',p.coins]].map(([name,v])=>`<div><small>${tr(name)}</small><strong>${v}</strong></div>`).join('')}</div>
   ${p.expertise?`<h3>Expertise</h3><div class="changes">${p.expertise.map((n,i)=>`<div><span>${['Welfare','Industry','Knowledge'][i]}</span>${n}</div>`).join('')}</div>`:''}
   <h3>Belief</h3><p>${esc(p.belief)}</p><h3>Motivation</h3><p>${esc(p.motivation)}</p>
   ${p.great?`<div class="greatProfile"><h3>Great person</h3>${greatTag(p)}<p>${esc(p.great.drive)}</p><a class="gold" href="${turnLink(p.id,p.great.since)}">Emerged on turn ${fmt(p.great.since)} ↗</a></div>`:''}
@@ -446,17 +470,17 @@ function intent(p){
  const key=[p.id,p.status,state.world.tick].join()
  if($('#intent').dataset.key===key)return
  $('#intent').dataset.key=key
- $('#intent').innerHTML=p.died==null&&p.status?`<a class="intent card" href="${turnLink(p.id,state.world.tick+1)}">${icon('pulse')} Turn ${fmt(state.world.tick+1)} · ${p.intent?'Chose '+esc(actions[p.intent]||p.intent).toLowerCase()+' · Awaiting results':p.status==='running'?'Deciding':'Retry pending'}${icon('next',16)}</a>`:''
+ $('#intent').innerHTML=p.died==null&&p.status?`<a class="intent card" href="${turnLink(p.id,state.world.tick+1)}">${icon('pulse')} ${tr('Turn')} ${fmt(state.world.tick+1)} · ${p.intent?'Chose '+esc(actionText(p.intent)).toLowerCase()+' · Awaiting results':p.status==='running'?'Deciding':'Retry pending'}${icon('next',16)}</a>`:''
 }
 function logOptions(pid){
  return `<option value="">All residents</option>${allResidents().map(p=>`<option value="${p.id}" ${+pid===p.id?'selected':''}>${esc(p.name)} · #${p.id}${p.died!=null?' · Deceased':''}</option>`).join('')}`
 }
 function logFilters(){
  const [,filter,val]=route()
- return `<div class="title"><h1>Decision log</h1><span class="muted">Qwen3-4B-Instruct-2507 · Q4_K_M</span></div>
+ return `<div class="title"><h1>${tr('Decision log')}</h1><span class="muted">${modelLabel()}</span></div>
  <div class="filters"><select id="who" aria-label="Resident" data-tick="${state.world.tick}">${logOptions(filter==='person'?val:null)}</select>
  <select id="status" aria-label="Status"><option value="">All statuses</option>${filterOptions(['running','accepted','failed','interrupted'],filter==='produce'?'accepted':null)}</select>
- <select id="action" aria-label="Settled action"><option value="">All actions</option>${Object.keys(actions).filter(a=>!['arrival','birth'].includes(a)).map(a=>`<option value="${a}" ${filter==='produce'&&a==='tend'?'selected':''}>${actions[a]} (settled)</option>`).join('')}</select>
+ <select id="action" aria-label="Settled action"><option value="">${tr('All actions')}</option>${Object.keys(actions).filter(a=>!['arrival','birth'].includes(a)).map(a=>`<option value="${a}" ${filter==='produce'&&a==='tend'?'selected':''}>${actionText(a)} (settled)</option>`).join('')}</select>
  <input type="number" id="tick" min="1" placeholder="Turn #" aria-label="Turn number" value="${['turn','produce'].includes(filter)&&Number.isInteger(+val)?+val:''}">
  <button data-cmd="reset">Reset</button></div><div id="log"></div>`
 }
@@ -474,7 +498,7 @@ async function logPage(token){
  if(token!==epoch)return
  $('#log').innerHTML=`<section class="card">${data.rows.map(a=>{
  const p=person(a.pid)
- return `<a href="${turnLink(a.pid,a.tick)}" class="logRow">${avatar(p)}<div><div class="row"><b>${esc(a.name||p.name)}</b><small>Turn ${fmt(a.tick)}</small>${a.decision?tag(a.decision.action):tag(a.status)}<time>${time(a.started)} · #${a.id}</time></div><p>${esc(a.decision?.reason||a.error||'Waiting for model response…')}</p>${a.decision?`<p class="result">${esc(a.effect||'Decision accepted · Awaiting settlement')}</p>`:''}</div>${icon('next',15)}</a>`
+ return `<a href="${turnLink(a.pid,a.tick)}" class="logRow">${avatar(p)}<div><div class="row"><b>${esc(a.name||p.name)}</b><small>${tr('Turn')} ${fmt(a.tick)}</small>${a.decision?tag(a.decision.action):tag(a.status)}<time>${time(a.started)} · #${a.id}</time></div><p>${esc(a.decision?.reason||a.error||'Waiting for model response…')}</p>${a.decision?`<p class="result">${esc(a.effect||'Decision accepted · Awaiting settlement')}</p>`:''}</div>${icon('next',15)}</a>`
  }).join('')||'<p class="pad">No calls match these filters.</p>'}</section>${pagination(data.more,data.rows.at(-1)?.id)}`
 }
 const giftIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8c-6 0-8-5-4-5 3 0 4 5 4 5s1-5 4-5c4 0 2 5-4 5Z"/></svg>'
@@ -500,7 +524,7 @@ function giftReceipt(r){
  const unapplied=r.status==='unapplied'
  const partial=!waiting&&!unapplied&&r.applied<r.amount
  const name=who?`<a class="gold" href="#resident/${who.id}">${giftName(r)}</a>`:giftName(r)
- const tick=r.tick==null?'':`Turn ${fmt(r.tick)}`
+ const tick=r.tick==null?'':`${tr('Turn')} ${fmt(r.tick)}`
  const url=who?turnLink(who.id,r.tick):'#log/turn/'+r.tick
  const resource=giftResource(r)
  return `<article class="giftRow"${r.detail?' title="'+esc(r.detail)+'"':''}>
@@ -523,7 +547,7 @@ async function giftHistory(token){
  const data=await fetchData('gifts',{before:pageBefore})
  if(token!==epoch)return
  const rows=data.rows||[]
- main.innerHTML=`<div class="chronicle" id="giftHistory"><a class="crumb" href="#chronicle">${icon('back',16)} Chronicle</a>
+ main.innerHTML=`<div class="chronicle" id="giftHistory"><a class="crumb" href="#chronicle">${icon('back',16)} ${tr('Chronicle')}</a>
  ${giftPanel(rows,true)||'<p>No gifts recorded.</p>'}${pagination(data.more,rows.at(-1)?.id)}</div>`
  $('#giftHistory').dataset.key=key
 }
@@ -541,7 +565,7 @@ async function chronicle(token){
  if(route()[1]==='gifts')return giftHistory(token)
  const data=await fetchData('chronicle',{before:pageBefore})
  if(token!==epoch)return
- main.innerHTML=`<div class="title"><h1>Chronicle</h1><small>Four turns per day · Seven days per season</small></div><div class="chronicle">${pageBefore?'':'<div id="giftPreview"></div>'}${data.rows.map(({world:w,events,created},i)=>{
+ main.innerHTML=`<div class="title"><h1>${tr('Chronicle')}</h1><small>Four turns per day · Seven days per season</small></div><div class="chronicle">${pageBefore?'':'<div id="giftPreview"></div>'}${data.rows.map(({world:w,events,created},i)=>{
   const prev=data.rows[i+1]?.world
   return `<section class="card pad"><div class="row"><h2>${w.tick?'Turn '+fmt(w.tick):'Founding'}</h2><small>${stamp(created)}</small>${w.tick?`<a class="more" href="#log/turn/${w.tick}">Decisions ${icon('arrow',16)}</a>`:''}</div><p class="gold">World after settlement · ${when(w)} · ${eraName(w)}</p>
    ${lifeEvents(w)}${jobReport(w)}${events.map(e=>`<p>${esc(e)}</p>`).join('')}
@@ -555,8 +579,8 @@ function attemptDetails(a){
  return `<section class="card pad"><div class="row"><h2>Model call #${a.id}</h2>${tag(a.status)}</div>
  <p class="muted">${stamp(a.started)} · ${a.ended?((a.ended-a.started)).toFixed(2)+' s':'In progress'} ${response?.usage?` · ${response.usage.prompt_tokens} input / ${response.usage.completion_tokens} output tokens`:''}</p>
  <p>${esc(body.model)} · ${esc(a.request.runtime||'llama.cpp b13804')}</p>${a.error?`<p class="down">${esc(a.error)}</p>`:''}
- <h3>Recalled memories</h3>${a.request.memories.map(m=>`<p><a class="gold" href="${turnLink(a.pid,m.tick)}">Turn ${m.tick} ↗</a> · ${esc(m.memory)}</p>`).join('')}
- <h3>Available actions</h3><div class="options">${Object.entries(a.request.options).map(([k,v])=>`<p class="${a.decision?.action===k?'gold':''}"><b>${esc(actions[k]||k)}</b> · ${esc(v)}</p>`).join('')}</div>
+ <h3>Recalled memories</h3>${a.request.memories.map(m=>`<p><a class="gold" href="${turnLink(a.pid,m.tick)}">${tr('Turn')} ${m.tick} ↗</a> · ${esc(m.memory)}</p>`).join('')}
+ <h3>${tr('Available actions')}</h3><div class="options">${Object.entries(a.request.options).map(([k,v])=>`<p class="${a.decision?.action===k?'gold':''}"><b>${esc(actionText(k))}</b> · ${esc(v)}</p>`).join('')}</div>
  ${raw('System prompt',(a.request.messages||body.messages)[0].content)}${raw('Resident prompt',(a.request.messages||body.messages)[1].content)}${raw('Complete request and sampling settings',body)}${raw('Model response',response?.chunks?{...response,chunks:undefined}:response)}
  ${response?.chunks?raw('Streamed chunks · elapsed milliseconds and raw data',response.chunks):''}
  </section>`
@@ -605,13 +629,13 @@ async function turnPage(id,t,token){
  ${final?`<p class="epitaph">${tag('Death')} Final turn · Age ${after.person.age} · ${esc(after.person.cause)} · <a class="gold" href="#people/memorial">Memorial ↗</a></p>`:''}
  ${newborns.map(child=>`<p>${tag('birth')} ${link(child)} · <a class="gold" href="${turnLink(child,t)}">Birth record ↗</a></p>`).join('')}
  ${impact(ledger,t)}
- ${ledger?.naming?`<a class="more" href="${registryLink(ledger.naming.key)}">Name history ↗</a>${raw('Naming decision',ledger.naming)}`:''}
+ ${ledger?.naming?`<a class="more" href="${registryLink(ledger.naming.key)}">${tr('Name history')} ↗</a>${raw('Naming decision',ledger.naming)}`:''}
  ${before?`<h3>Net changes over the full turn</h3>${deltas(before.person,after.person)}`:after.person.condition?`<div class="changes"><div>${esc(after.person.condition)}</div><div>Health ${after.person.health}</div><div>Nutrition ${after.person.nutrition}</div><div>Generation ${after.person.generation}</div></div>`:''}
  ${after.links?.length?'<h3>Interactions</h3>':''}${(after.links||[]).map(l=>{
   const other=l.actor===id?l.target:l.actor
   return `<p>${esc(l.detail)} <a class="gold" href="${turnLink(other,t)}">View ${esc(person(other).name)}’s turn ↗</a></p>`}).join('')}
  <h3>Memory stored</h3><p>${esc(after.memory)}</p>
- ${recalled.length?`<h3>Recalled in the next 48 turns</h3><div class="row">${recalled.map(n=>`<a class="gold" href="${turnLink(id,n)}">Turn ${fmt(n)} ↗</a>`).join('')}</div>`:''}`:''}
+ ${recalled.length?`<h3>Recalled in the next 48 turns</h3><div class="row">${recalled.map(n=>`<a class="gold" href="${turnLink(id,n)}">${tr('Turn')} ${fmt(n)} ↗</a>`).join('')}</div>`:''}`:''}
  ${ledger?.meal_rank!=null?raw('Settlement ledger',ledger):''}
  ${before?raw('Personal stateframe before',before.person):''}${after?raw('Personal stateframe after',after.person):''}</div>
  ${giftPanel(gifts)}
@@ -650,7 +674,7 @@ function go(){
  mapView=null
  main.innerHTML=''
  window.scrollTo(0,0)
- document.title=home()+' · '+(tabs[route()[0]]?.[1]||'Observer')
+ document.title=home()+' · '+tr(tabs[route()[0]]?.[1]||'Observer')
  navigation()
  render()
 }
@@ -712,10 +736,10 @@ function showStream(){
 }
 function livePage(){
  if(!$('#slots')){
-  main.innerHTML=`<div class="title"><h1>Live inference</h1><span class="muted">Qwen3-4B-Instruct-2507 · Local inference</span></div>
+  main.innerHTML=`<div class="title"><h1>${tr('Live inference')}</h1><span class="muted">${modelLabel()}</span></div>
   <div class="card watch"><div class="row"><b class="gold" id="turnCount"></b><span id="working">Connecting to the live stream…</span></div><div id="slotBar">${bar(0,turnTotal())}</div></div>
   <div id="slots">${Array.from({length:16},(_,i)=>`<div data-slot="${i}" class="card slot idle">Waiting</div>`).join('')}</div>
-  <div class="title"><h2>${icon('book')}Last settlement</h2><a href="#chronicle" class="more">Chronicle ${icon('arrow',16)}</a></div><div id="settlement"></div><div class="title"><h2>${icon('pulse')}Latest decisions</h2><a class="more" href="#log">Full log ${icon('arrow',16)}</a></div><section class="card" id="recent"></section>`
+  <div class="title"><h2>${icon('book')}Last settlement</h2><a href="#chronicle" class="more">${tr('Chronicle')} ${icon('arrow',16)}</a></div><div id="settlement"></div><div class="title"><h2>${icon('pulse')}Latest decisions</h2><a class="more" href="#log">Full log ${icon('arrow',16)}</a></div><section class="card" id="recent"></section>`
  }
  $('#slots').hidden=!state.people.length
  if(!state.people.length){
@@ -723,7 +747,7 @@ function livePage(){
   $('#turnCount').textContent='Turn '+fmt(state.world.tick)
   $('#slotBar i').style.width='0%'
  }
- $('#settlement').innerHTML=eraStrip(state.world)+`<div class="card pad"><b class="gold">Turn ${fmt(state.world.tick)}</b> · ${when(state.world)}
+ $('#settlement').innerHTML=eraStrip(state.world)+`<div class="card pad"><b class="gold">${tr('Turn')} ${fmt(state.world.tick)}</b> · ${when(state.world)}
  ${lifeEvents(state.world)}${jobReport(state.world,null,$('.jobBreakdown')?.open)}${state.events.map(e=>`<p>${esc(e)}</p>`).join('')}<a class="more" href="#log/turn/${state.world.tick}">Inspect outcomes ${icon('arrow',16)}</a></div>`
  if(!$('#recent').matches(':hover')||!$('#recent').children.length)$('#recent').innerHTML=liveRows()
  showStream()
@@ -751,12 +775,13 @@ async function poll(){
  try{
   const last=state
   state=await fetchData('world')
+  document.documentElement.lang=state.language==='es'?'es':'en'
   state.deceased??=[]
   roster.clear()
   for(const p of [...state.people,...state.deceased])roster.set(p.id,p)
   headingName()
   const healthy=state.health&&state.now-state.health.updated<30&&!state.health.note.startsWith('Paused')&&!state.health.note.startsWith('Retrying')
-  $('#live').textContent=!state.people.length?'Ended':healthy?'Live':state.health?.note.startsWith('Retrying')?'Retrying':'Paused'
+  $('#live').textContent=tr(!state.people.length?'Ended':healthy?'Live':state.health?.note.startsWith('Retrying')?'Retrying':'Paused')
   $('#live').className=state.people.length&&healthy?'live':''
   if(!healthy&&$('#working'))$('#working').textContent=state.health?.note||'Waiting for simulator'
   if(!last)go()

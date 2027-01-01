@@ -239,6 +239,7 @@ def _choices(w, people, p):
         result = life.choices(w, people, p, result)
     if "community" in w and p["age"] >= 18:
         result.update(civic.options(w, people, p, result))
+        result.update(civic.districts.industry(w,p))
     elif "community" in w and p["age"]>=6:
         civic.culture.options(w, people, p, {}, result)
     keys = list(result)

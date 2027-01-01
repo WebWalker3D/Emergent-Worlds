@@ -169,7 +169,7 @@ def rng_value(w,p,key):
     return (w['tick']+p['id']+list(CATALOG).index(key))%6
 
 
-def act(w,p,action,target,events):
+def act(w,p,action,target,events,*,local=False):
     c=w['civ']
     known=c['known']
     tick=w['tick']+1
@@ -231,14 +231,25 @@ def act(w,p,action,target,events):
         events.append(f"{p['name']} led the launch. {result}")
     else:
         era,bill,out,gain,smoke=recipes(w)[action]
-        if not can(w,bill) or c[out]>=(16 if out=='pads' else 500):
+        if local:
+            stock = w['community']['towns'][p['town']]['stock']
+            available = all(stock.get(k,0)>=n for k,n in bill.items())
+        else:
+            available = can(w,bill)
+        if not available or c[out]>=(16 if out=='pads' else 500):
             return f"{action.capitalize()} halted. Stores filled or supplies claimed by another worker."
-        pay(w,bill)
+        if local:
+            for k,n in bill.items():
+                stock[k] -= n
+        else:
+            pay(w,bill)
         gain=min(gain,(16 if out=='pads' else 500)-c[out])
         c[out]+=gain
         c['pollution']=min(100,c['pollution']+smoke)
         p['place']={'smelt':'Quarry','generate':'Woodlands','fabricate':'Market','assemble':'Harbor'}[action]
         result=f"Converted {price(bill)} to {gain} {out if out!='pads' else 'spacecraft section'}."
+        if local:
+            result += f" Inputs from {p['town']} reserves."
         if smoke:
             result+=f" Emitted {smoke} pollution."
     xp[field]+=2 if 'schools' in known else 1

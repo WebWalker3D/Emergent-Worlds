@@ -224,6 +224,8 @@ def record(w, p, action, before, result, messages):
     key = str(p['id'])
     contract = c['agreements'].get(key)
     tick = w['tick'] + 1
+    if action == 'local_generate':
+        action = 'generate'
     if action != 'focus':
         p.pop('focus',None)
     if action in ('found', 'organize', 'raise', 'launch', 'apply', 'pledge', 'accept'):

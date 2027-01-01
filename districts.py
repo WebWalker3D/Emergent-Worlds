@@ -1,8 +1,9 @@
 """Town reserves supplement the common stores. Cargo leaves at dispatch."""
 import civic
 import frontier
+import progress
 
-ACTIONS = {'stockpile','release_stock','dispatch','construct','maintain','charge','replant'}
+ACTIONS = {'local_generate','local_smelt','stockpile','release_stock','dispatch','construct','maintain','charge','replant'}
 BUILDINGS = ('Road','Depot','Clinic','Substation','Station','School')
 
 
@@ -36,6 +37,20 @@ def network(w, source, dest):
     if all(working(t,'Road') for t in (source,dest)):
         return 'wagon', 12, 2
     return 'porter', 4, 4
+
+
+def industry(w,p):
+    """Offer local fuel and ore separately so a lost race never drains public stocks."""
+    town = w['community']['towns'].get(p['town'])
+    if not town or p['energy'] < 12:
+        return {}
+    out = {}
+    for action, (era,bill,item,gain,smoke) in progress.recipes(w).items():
+        if action not in ('generate','smelt') or not bill or w['civ']['era'] < era:
+            continue
+        if w['civ'][item]<500 and all(town['stock'][k]>=n for k,n in bill.items()):
+            out['local_'+action] = (f"Use local {progress.price(bill)} for up to {gain} shared {item}, +{smoke} pollution",None)
+    return out
 
 
 def options(w, people, p, out, urgent):
@@ -76,6 +91,8 @@ def act(w, people, p, a, target, speech, messages, events, links):
     t = c['towns'][name]
     stock = t['stock']
     failed = 'Local capacity or supplies changed. Nothing spent.'
+    if a in ('local_generate','local_smelt'):
+        return progress.act(w,p,a.removeprefix('local_'),None,events,local=True)
     if a in ('stockpile','release_stock'):
         r = target
         pool = w if r in w else w['civ']

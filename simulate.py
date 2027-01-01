@@ -83,7 +83,10 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         text.append('Research or prototyping consumes 12 energy. Lives and public stores persist between turns.')
     if 'community' in world and civic.demand(world):
         c = world['civ']
-        if c['power'] < civic.demand(world):
+        text.append('Pollution at 35 costs everyone 2 energy and slows fish recovery. Others may do the same work.')
+        if c['power'] >= civic.demand(world):
+            text.append(f"Grid reserve covers {c['power']//civic.demand(world)} shifts at current demand before industrial use.")
+        else:
             text.append('Grid gap now: '+str(civic.demand(world)-c['power'])+
                         ' power. Blackouts drain energy but do not prevent meals. '
                         'Food production cannot supply electricity.')

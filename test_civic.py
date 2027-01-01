@@ -290,3 +290,16 @@ class ContinuityTests(unittest.TestCase):
         intents[1] = dict(action='bid', price='1', speech='I want two rations')
         society.resolve(w,people,intents)
         self.assertEqual(next(iter(w['community']['orders'].values()))['price'],1)
+
+    def test_local_generation_competes_for_one_log(self):
+        w,p = world()
+        w['wood'] = 0
+        stock = w['community']['towns']['Alderfall']['stock']
+        stock['wood'] = 1
+        self.assertIn('local_generate',society.options(w,p,p[0]))
+        self.assertNotIn('generate',society.options(w,p,p[0]))
+        settle(w,p,{1:'local_generate',2:'local_generate'})
+        self.assertEqual(w['community']['metrics']['generated'],14)
+        self.assertEqual(w['civ']['power'],9)
+        self.assertEqual(stock['wood'],0)
+        self.assertEqual(w['wood'],0)

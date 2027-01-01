@@ -27,7 +27,7 @@ const spanishLabels = {
  Memorial:'Memorial', 'All actions':'Todas las acciones', 'Available actions':'Acciones disponibles'
 }
 const tr = key => state?.language==='es' && Object.hasOwn(spanishLabels,key) ? spanishLabels[key] : key
-const actionText = key => (state?.language==='es'?spanishActions:actions)[key] || key
+const actionText = key => (state?.language==='es'&&spanishActions[key]) || actions[key] || key
 const modelLabel = () => state?.model ? esc(state.model)+' · '+esc(state.backend||'llama.cpp') : ''
 const tag = a => `<span class="tag ${esc(a)}">${esc(actionText(a))}</span>`
 const greatTag = p => p.great?`<span class="tag greatPerson">${esc(p.great.title)}</span>`:''
@@ -108,13 +108,13 @@ function mapTarget(){
 }
 function population(key){return state.people.filter(p=>(p.town||'Alderfall')===key)}
 // Labels are placed in map pixels. The view keeps them on screen.
-function regionPins(w){
+function regionPins(w,people=state.people){
  return Object.entries(w.lands).filter(([k])=>k!=='Orbit').map(([k,land],i)=>{
   const [x,y]=drawAtlas.pins[i]
   const known=land.founded!=null
-  const title=known?label(k):land.survey?esc(land.biome):'Uncharted'
+  const title=known?label(k,w):land.survey?esc(land.biome):'Uncharted'
   return {x:x*5.6,y:y*3.2,cls:known?'':'unfounded',href:known?townLink(k):'#lands/'+encodeURIComponent(k),
-   html:`${icon(known?'home':'pin',14)}${title}<span>${known?population(k).length:land.survey+'/'+land.goal}</span>`}
+   html:`${icon(known?'home':'pin',14)}${title}<span>${known?people.filter(p=>(p.town||'Alderfall')===k).length:land.survey+'/'+land.goal}</span>`}
  })
 }
 function townPins(key,w,residents=population(key)){
@@ -698,13 +698,13 @@ async function historyPage(token,id){
   try{
    const snap=await fetchData('snapshot',{tick})
    if(n!==serial||token!==epoch)return
-   const w=snap.world, towns=w.lands?Object.keys(w.lands).filter(k=>w.lands[k].founded!=null):['Alderfall']
+   const w=snap.world, towns=w.lands?['region',...Object.keys(w.lands).filter(k=>w.lands[k].founded!=null)]:['Alderfall']
    if(!towns.includes(key))key='Alderfall'
    town.innerHTML=towns.map(k=>'<option value="'+esc(k)+'">'+label(k,w)+'</option>').join('')
    town.value=key
    const people=snap.people.filter(p=>(p.town||'Alderfall')===key)
    mapView??=new MapView($('#map'),{onZoom:()=>{}})
-   mapView.update({key,world:w,people,deceased:state.deceased.filter(p=>p.died<=tick),pins:townPins(key,w,people)})
+   mapView.update({key,world:w,people,deceased:state.deceased.filter(p=>p.died<=tick),pins:key==='region'?regionPins(w,snap.people):townPins(key,w,people)})
    $('#permalink').href='#history/'+tick
    $('#permalink').textContent='Turn '+fmt(tick)+' ↗'
    $('#news').innerHTML='<h2>Settlement bulletin</h2><p>'+esc(when(w))+' · '+snap.people.length+' residents</p>'+snap.events.map(s=>'<p>'+esc(s)+'</p>').join('')+'<a class="gold" href="#log/turn/'+tick+'">Decision records ↗</a>'
@@ -749,7 +749,7 @@ function civicExtras(c){
  const listings=Object.values(c.orders).map(o=>link(o.owner)+' · '+label(o.town)+' · '+esc(o.kind)+' · '+o.price+' coins · until T'+o.expires)
  const shops=Object.entries(c.shops).map(([id,s])=>esc(s.name)+' · '+label(s.town)+' · '+link(id)+' · '+s.shifts+' shifts · '+s.wage+' coin payroll')
  const debts=Object.entries(c.loans).map(([id,l])=>link(id)+' owes '+l.due_amount+' to '+(l.owner?link(l.owner):'treasury')+' by T'+l.due)
- const freight=s=>link(s.carrier)+' · '+label(s.origin)+' → '+label(s.dest)+' · '+s.amount+' '+esc(s.item)+' · '+esc(s.mode)+' · T'+s.start+'–'+(s.delivered||s.arrival)
+ const freight=s=>'<a class="gold" href="'+turnLink(s.carrier,s.start)+'">Dispatch ↗</a> · '+link(s.carrier)+' · '+label(s.origin)+' → '+label(s.dest)+' · '+s.amount+' '+esc(s.item)+' · '+esc(s.mode)+' · T'+s.start+'–'+(s.delivered||s.arrival)
  const towns=Object.entries(c.towns).map(([name,t])=>'<b>'+label(name)+'</b> · '+t.forest+'% forest · '+t.battery+' backup<br>'+Object.entries(t.stock).map(([r,v])=>esc(r)+' '+v).join(' · ')+'<br>'+Object.entries(t.buildings).map(([b,x])=>esc(b)+' '+x.condition+'% · '+link(x.builder)).join('<br>'))
  const laws=Object.entries(c.councils).map(([name,g])=>'<b>'+label(name)+'</b> · '+g.funds+' coins · '+(g.steward?link(g.steward):'vacant')+' · election T'+g.next+'<br>'+['autonomy','grid_pay','conservation','open_trade'].filter(k=>g[k]).join(', ')+(g.motion?'<br>Motion: '+esc(g.motion.policy)+' → '+g.motion.value+' until T'+g.motion.end:''))
  const claims=Object.values(c.cases).map(r=>'T'+r.tick+' · '+link(r.actor)+' → '+link(r.victim)+' · '+esc(r.stage))
@@ -893,7 +893,11 @@ async function poll(){
   const last=state
   state=await fetchData('world')
   document.documentElement.lang=state.language==='es'?'es':'en'
-  if(state.world.community)tabs.society=['people','Society']
+  if(state.world.community&&!tabs.society){
+   tabs.society=['people','Society']
+   for(const key of state.civicActions||[])actions[key]=key.replaceAll('_',' ')
+   if(last)navigation()
+  }
   state.deceased??=[]
   roster.clear()
   for(const p of [...state.people,...state.deceased])roster.set(p.id,p)

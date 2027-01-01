@@ -11,6 +11,17 @@ from public import build, relay
 
 
 class PublicObserver(unittest.TestCase):
+    def test_live_api_allowlist(self):
+        import re
+        conf = (Path(__file__).parent/'public/civ.conf').read_text()
+        expression = next(line.split()[2] for line in conf.splitlines()
+                          if line.strip().startswith('location ~ ^/live/api/'))
+        for name in relay.ROUTES | {'live','trends','snapshot'}:
+            self.assertTrue(re.fullmatch(expression,'/live/api/'+name))
+        for name in ('keeper','export','completion','fork'):
+            self.assertNotIn(name,relay.ROUTES)
+            self.assertFalse(re.fullmatch(expression,'/live/api/'+name))
+
     def test_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)/'www'

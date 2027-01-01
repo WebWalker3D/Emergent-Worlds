@@ -197,6 +197,52 @@
       if (this.queued || !this.scene) return;
       this.queued = requestAnimationFrame(() => { this.queued = 0; if (!this.ended) this.draw(); });
     }
+    // Diagrammed routes are based on the recorded manifest. Use the same
+    // world coordinates as the atlas so overlays track pan, zoom and replay.
+    freight(vx, vy, still) {
+      const orders = this.world.community?.freight
+      if (!orders?.length) return
+      const ctx = this.context, names = Object.keys(this.world.lands).filter(n => n !== 'Orbit')
+      const site = name => {
+        const [x,y] = drawAtlas.pins[names.indexOf(name)]
+        return [Math.round(x*5.6)-vx, Math.round((y+11)*3.2)-vy]
+      }
+      ctx.save()
+      for (const s of orders) {
+        const [x,y] = site(s.origin), [u,v] = site(s.dest)
+        const span = Math.max(1,s.arrival-s.start)
+        const phase = still ? .5 : (this.time/5)%1
+        const fraction = Math.min(1,(this.world.tick-s.start+phase)/span)
+        const rail = s.mode==='train', tint = rail?'#ffde83':'#7df6dd'
+        ctx.beginPath()
+        ctx.moveTo(x,y)
+        ctx.lineTo(u,v)
+        ctx.strokeStyle='#152b36'
+        ctx.lineWidth=3
+        ctx.stroke()
+        ctx.lineWidth=1
+        ctx.strokeStyle=tint
+        ctx.setLineDash([3,3])
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.save()
+        ctx.translate(Math.round(x+(u-x)*fraction),Math.round(y+(v-y)*fraction))
+        ctx.rotate(Math.atan2(v-y,u-x))
+        ctx.fillStyle='#101e28'
+        ctx.fillRect(-5,-4,10,8)
+        ctx.fillStyle=tint
+        ctx.fillRect(-4,-3,6,6)
+        ctx.fillRect(2,-1,2,2)
+        if (rail) {
+          ctx.fillStyle='#152b36'
+          ctx.fillRect(-14,-3,9,6)
+          ctx.fillStyle='#bd7554'
+          ctx.fillRect(-13,-2,7,4)
+        }
+        ctx.restore()
+      }
+      ctx.restore()
+    }
     draw() {
       if (!this.scene || !this.box) return;
       const {scale, x, y} = this.cam, left = clamp(x - this.wide / scale / 2, 0, this.scene.w), top = clamp(y - this.high / scale / 2, 0, this.scene.h);
@@ -213,6 +259,7 @@
       }
       this.context ||= canvas.getContext('2d', {alpha: false});
       drawFrame(this.context, this.scene, {x: vx, y: vy, w, h}, this.time, {people, weather: this.key === 'region' || this.key === 'Orbit' ? 'Clear' : this.world.weather, light: this.light, still, haze: this.haze});
+      if (this.key==='region' && this.shown) this.freight(vx,vy,still)
       if (this.fading) {
         const k = (this.time - this.fading.at) / .9;
         if (k >= 1) this.fading = null;

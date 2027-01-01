@@ -5,6 +5,7 @@ names are presentation labels. Personal names belong only to their owners.
 All registry state is JSON data. Historical decisions remain in the archive.
 """
 from functools import lru_cache
+import inquiry
 import re
 import unicodedata
 
@@ -158,6 +159,8 @@ def _record(state, proposal, pid, tick, status, reason, detail):
                yes=len(proposal["yes"]), no=len(proposal["no"]))
     if 'honoree' in proposal:
         rec['honoree']=proposal['honoree']
+    if proposal.get('source'):
+        rec['source']=proposal['source']
     state["records"].append(rec)
     return rec
 
@@ -182,7 +185,7 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
         p, key = by_id[pid], bindings[pid]
         honor = key if action=='dedicate' else None
         if honor:
-            key,honoree,memorial_name=honor
+            key,honoree,memorial_name,source=honor
         elif action=='dedicate':
             key='memorial'
         old = p["name"] if action == "rename" else labels.get(key, key)
@@ -205,6 +208,8 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
                 error='That dedication is already in the register.'
             else:
                 proposal['honoree']=honoree
+                if source:
+                    proposal['source']=source
         elif action == "rename" and key != f"person:{pid}":
             error = "Only a resident can change their own name."
         elif action == "propose" and (key not in labels or not _eligible(w, key)
@@ -260,7 +265,7 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
             labels[key] = b["new"]
             if 'honoree' in b:
                 state.setdefault('dedications',{})[key]=dict(honoree=b['honoree'],tick=tick,
-                    proposer=b['proposer'],reason=b['reason'],name=b['new'])
+                    proposer=b['proposer'],reason=b['reason'],name=b['new'],source=b.get('source'))
             elif 'dedications' in state:
                 state['dedications'].pop(key,None)
         elif no >= THRESHOLD and no > yes:
@@ -304,7 +309,7 @@ def nominations(w,p):
     offered=assets(w,p)
     if offered and w['life']['memorial'] and len(state['pending'])<MAX_PENDING:
         items=', '.join(f'{i} {v}' for i,v in enumerate(offered.values(),1))
-        result['dedicate']=('Propose memorial. In speech put deceased ID then asset number. '+items,None)
+        result['dedicate']=('Propose memorial. In speech put deceased ID then asset number, then optional saved Rnumber. Reason is public. '+items,None)
     for k,b in state['pending'].items():
         if b.get('honoree') and p['id'] not in [b['proposer'],*b['yes'],*b['no']]:
             info=f"{b['old']} → {b['new']} in memory of #{b['honoree']}."
@@ -315,13 +320,17 @@ def nominations(w,p):
 
 
 def dedication(w,p,text):
-    numbers=re.fullmatch(r'#?([0-9]{1,9})[ ,:]+#?([0-9]{1,2})',text.strip())
+    numbers=re.fullmatch(r'#?([0-9]{1,9})[ ,:]+#?([0-9]{1,2})(?: +([Rr][0-9]{1,14}))?',text.strip())
     if not numbers:
         return
-    pid,index=map(int,numbers.groups())
+    pid,index=map(int,numbers.groups()[:2])
+    ref=numbers.group(3)
+    source=inquiry.saved(p,ref) if ref else None
+    if ref and not source:
+        return
     name=w.get('_honorees',{}).get(str(pid))
     choices=list(assets(w,p).items())
     if not name or str(pid) not in w['life']['memorial'] or not 1<=index<=len(choices):
         return
     key,kind=choices[index-1]
-    return key,pid,name+' '+kind
+    return key,pid,name+' '+kind,source

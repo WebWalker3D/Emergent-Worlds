@@ -61,6 +61,10 @@ def fork(source, folder, tick=None):
                     where = " AND status IN ('accepted','browsed')" if table=='attempts' else ''
                     rows = old.execute('SELECT '+','.join(values)+' FROM '+table+' WHERE tick<=?'+where,(tick,))
                     db.executemany('INSERT INTO '+table+' VALUES('+','.join('?' for _ in columns)+')',rows)
+                import history_index
+                db.execute('DELETE FROM public_records')
+                db.execute('DELETE FROM public_record_state')
+                history_index.initialize(db)
             if db.execute('PRAGMA quick_check').fetchone()[0]!='ok':
                 raise RuntimeError('Invalid archive copy')
             verify.verify(db)

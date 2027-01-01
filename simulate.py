@@ -299,7 +299,6 @@ def turn(db, pool, incoming=None, link=None):
             broadcast(db, tick, {}, {}, 0)
         return None
     activating = 'life' not in world
-    store.honor_roll(db,world)
     received = {}
     for receipt in gifts.at_turn(db, world['tick']):
         if receipt['pid'] is None and receipt['applied']:
@@ -387,6 +386,7 @@ def turn(db, pool, incoming=None, link=None):
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
         enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True, version=agency.VERSION, link=link)
+    agency.inquiry.settle(db,world,people,effects)
     assert world['tick'] == tick
     # Even with every decision accepted, Pause holds the boundary. A restart
     # reconstructs the same settlement from those accepted calls.

@@ -90,6 +90,8 @@ def initialize(db, genesis):
     CREATE TABLE IF NOT EXISTS broadcast(id INTEGER PRIMARY KEY, payload BLOB);
     """)
     gifts.initialize(db)
+    import history_index
+    history_index.initialize(db)
     with db:
         prior = db.execute('SELECT payload FROM broadcast WHERE id=1').fetchone()
         if prior:
@@ -134,6 +136,8 @@ def save(db, world, people, choices, effects, events, links, audit=None):
                       f"{action}: {effect} Goal at the time: {d['reason']}")
         db.execute("INSERT INTO frames VALUES(?,?,?,?,?,?,?,?)",
                    (tick, pid, action, effect, memory, pack(p), pack(related), aid))
+    import history_index
+    history_index.append(db,world)
 
 
 def latest(db):

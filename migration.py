@@ -210,7 +210,7 @@ def _relocate(w,d):
             'reports','memorial_to','interview','former_names','born')
     p['overseas'] = dict(country=d['origin'],id=p['id'],departure=d['departure'],
                          **{k:p.pop(k) for k in ties if k in p})
-    private = ('_feelings','_confidences','_distance','_conduct','_evidence','_source')
+    private = ('_sources','_reading','_feelings','_confidences','_distance','_conduct','_evidence','_source')
     p['_origin'] = {k:p.pop(k) for k in private if k in p}
     p.update(id=w['life']['next_id'],town='Alderfall',place='Commons',passport=d['item'],
              citizenship=d['origin'],arrived=tick,relationships={},parent=None,children=[],

@@ -48,6 +48,7 @@ def run(turns, seed):
         effects, events, links = society.resolve(
             world, people, decisions, audit, enable=True, registry=True, expansion=True,
             survival=not shift, employment=True, community=True, justice=True, version=agency.VERSION)
+        agency.inquiry.settle(db,world,people,effects)
         archive.save(db, world, people, calls, effects, events, links, audit)
         db.commit()
         if any(min(p['food'], p['coins'], p['energy']) < 0 for p in people):

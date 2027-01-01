@@ -70,6 +70,7 @@ def verify(db, start=1, backfill=False):
             link=expected.get('foreign') if expected.get('foreign',{}).get('linked')==tick else None,
             justice='justice' in expected.get('community',{}),
             incoming=expected.get('foreign',{}).get('inbox'))
+        society.agency.inquiry.settle(db,prior,people,effects)
         receipts = gifts.replay(db, prior, people, events)
         if activating:
             gifts.announce(db, prior, events)

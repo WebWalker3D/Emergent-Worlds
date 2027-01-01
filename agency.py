@@ -7,10 +7,10 @@ import ecology
 
 import households, unions, works, wellbeing, hearings
 
-import transit, foreign
+import transit, foreign, inquiry
 
 VERSION = 4
-MODULES = {2:(households,unions,works,wellbeing,hearings,transit),3:(foreign,)}
+MODULES = {2:(households,unions,works,wellbeing,hearings,transit),3:(foreign,),4:(inquiry,)}
 LEGACY = {'commerce':civic.commerce,'community':civic.associations,'government':civic.council,
           'infrastructure':civic.districts,'international':civic.diplomacy,'culture':civic.culture}
 GOALS = ('goal','ambition','aspiration','project')
@@ -28,16 +28,16 @@ def domains(w,p):
     if p['age']<6:
         return []
     names = ['general','goals','identity','journal']
+    if w['agency']['version']>=4:
+        names.append('honors')
     if p['age']>=18:
-        if w['agency']['version']>=4:
-            names.append('honors')
         names.extend(['work','research','nature',*LEGACY])
         if 'foreign' not in w:
             names.remove('international')
     for module in modules(w):
         if module is foreign and 'foreign' not in w:
             continue
-        names.extend(d for d in module.DOMAINS if p['age']>=18 or d=='family')
+        names.extend(d for d in module.DOMAINS if p['age']>=18 or d=='family' or w['agency']['version']>=4 and d in ('history','legacy'))
     return names
 
 
@@ -104,8 +104,12 @@ def menu(w,people,p,base):
 def context(w,p):
     name=p.get('domain','general')
     text=[]
-    if name=='honors':
-        text.append('Memorial register: '+', '.join('#'+k+' '+v for k,v in w.get('_honorees',{}).items()))
+    if name=='history':
+        text.append(inquiry.context(w,p,name))
+    if name in ('history','honors','legacy','education','communications','news','arts') and p.get('_sources'):
+        text.append('Saved sources '+', '.join('R'+str(r['id']) for r in p['_sources']))
+        if name!='history':
+            text.extend(inquiry.describe(r) for r in reversed(p['_sources'][-2:]))
     offer=w['agency'].get('households',{}).get('offers',{}).get(str(p['id']))
     if offer:
         text.append(f"Invitation from #{offer['sender']}. Open relationships or family before T{offer['until']}.")
@@ -116,7 +120,7 @@ def context(w,p):
         text.append('Intentions: '+'; '.join(k+' '+v[:56] for k,v in goals.items()))
     if name=='identity':
         text.append('Your views: '+str(p.get('_views',{}))[:300])
-    if name in PRIVATE:
+    if name in ('identity','journal','goals'):
         text.append('Use speech for your private entry. Keep private material out of public statements.')
         if p.get('_notes'):
             words=lambda s:set(re.findall(r'\w{4,}',s.lower()))
@@ -128,9 +132,9 @@ def context(w,p):
             n=max(p['_notes'],key=score)
             text.append(f"Personal {n['kind']} T{n['tick']}: {n['text']}")
     for m in modules(w):
-        if name in m.DOMAINS:
+        if name in m.DOMAINS and m is not inquiry:
             text.append(m.context(w,p,name))
-    return ' '.join(x for x in text if x)[:620]
+    return ' '.join(x for x in text if x)[:800]
 
 
 def private(p):
@@ -139,7 +143,7 @@ def private(p):
 
 
 def handles(a):
-    return a.startswith(('self_','drop_','done_','note_','h_','w_','u_','x_','j_','f_','t_'))
+    return a.startswith(('self_','drop_','done_','note_','h_','w_','u_','x_','j_','f_','t_','r_'))
 
 
 def act(w,by_id,p,a,target,d,messages,events,links):

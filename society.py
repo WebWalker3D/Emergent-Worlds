@@ -384,7 +384,8 @@ def _labor(w, p, action, target, events):
             gain = min(gain, 1000 - w[item])
         if action == "log" and "community" in w:
             local = w["community"]["towns"][p["town"]]
-            gain = min(gain,local["forest"])
+            reserve = 25 if w["community"]["councils"][p["town"]]["conservation"] else 0
+            gain = min(gain,max(0,local["forest"]-reserve))
             local["forest"] -= gain
         if gain == 0:
             if "employment" in w:
@@ -432,7 +433,11 @@ def _night(w, order, messages, events):
     for p in order:
         if p["coins"] > 2:
             p["coins"] -= 1
-            w["treasury"] += 1
+            council = w.get("community",{}).get("councils",{}).get(p.get("town"))
+            if council and council["autonomy"]:
+                council["funds"] += 1
+            else:
+                w["treasury"] += 1
             messages[p["id"]].append("Paid 1 coin in tax.")
         gain = min(12, 100 - p["energy"])
         p["energy"] += gain
@@ -595,7 +600,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             if action == "seek":
                 target, p["place"] = target
                 verb = "talk"
+            prior_food = p["food"]
             result = _interaction(rng, p, by_id[target], verb, decision.get("speech", ""))
+            if social and action=="steal" and p["food"]>prior_food and p["town"]!="Orbit":
+                civic.council.incident(w, by_id[target], p)
             messages[target].append(result)
             links.append({"actor": pid, "target": target, "detail": result})
         if social:

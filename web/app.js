@@ -669,7 +669,10 @@ function civicExtras(c){
  const debts=Object.entries(c.loans).map(([id,l])=>link(id)+' owes '+l.due_amount+' to '+(l.owner?link(l.owner):'treasury')+' by T'+l.due)
  const freight=s=>link(s.carrier)+' · '+label(s.origin)+' → '+label(s.dest)+' · '+s.amount+' '+esc(s.item)+' · '+esc(s.mode)+' · T'+s.start+'–'+(s.delivered||s.arrival)
  const towns=Object.entries(c.towns).map(([name,t])=>'<b>'+label(name)+'</b> · '+t.forest+'% forest · '+t.battery+' backup<br>'+Object.entries(t.stock).map(([r,v])=>esc(r)+' '+v).join(' · ')+'<br>'+Object.entries(t.buildings).map(([b,x])=>esc(b)+' '+x.condition+'% · '+link(x.builder)).join('<br>'))
- return civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
+ const laws=Object.entries(c.councils).map(([name,g])=>'<b>'+label(name)+'</b> · '+g.funds+' coins · '+(g.steward?link(g.steward):'vacant')+' · election T'+g.next+'<br>'+['autonomy','grid_pay','conservation','open_trade'].filter(k=>g[k]).join(', ')+(g.motion?'<br>Motion: '+esc(g.motion.policy)+' → '+g.motion.value+' until T'+g.motion.end:''))
+ const claims=Object.values(c.cases).map(r=>'T'+r.tick+' · '+link(r.actor)+' → '+link(r.victim)+' · '+esc(r.stage))
+ const deals=Object.values(c.treaties).map(d=>label(d.origin)+' ↔ '+label(d.partner)+(d.active?' · active':' · proposed'))
+ return civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
 }
 

@@ -49,7 +49,7 @@ def options(w, people, p, out, urgent):
     cargo = civic.choose([r for r,n in stock.items() if n],w,p)
     if cargo:
         out['release_stock'] = (f"Release up to 8 local {cargo} to common stores",cargo)
-        dest = civic.choose([k for k in towns if k!=name and towns[k]['stock'][cargo]<100],w,p)
+        dest = civic.choose([k for k in towns if k!=name and civic.council.trading(w['community'],name,k) and towns[k]['stock'][cargo]<100],w,p)
         if dest:
             mode,size,duration = network(w,town,towns[dest])
             out['dispatch'] = (f"Ship up to {size} {cargo} to {dest} by {mode}, {duration} shifts",dest+':'+cargo)
@@ -87,6 +87,8 @@ def act(w, people, p, a, target, speech, messages, events, links):
         result = f"{name} reserve {r} {delta:+d}."
     elif a=='dispatch':
         dest, r = target.split(':')
+        if not civic.council.trading(c,name,dest):
+            return failed
         other = c['towns'][dest]
         mode, amount, delay = network(w,t,other)
         incoming = sum(s['amount'] for s in c['freight'] if s['dest']==dest and s['item']==r)

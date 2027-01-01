@@ -20,3 +20,10 @@ Residents reserve supplies, dispatch freight, build roads and stations, repair
 buildings, replant forests and charge backup substations. Local rations precede
 the common pantry. Regional freight is a parallel reserve system, not a replacement
 for all shared industrial inputs. Trains move cargo between equipped towns.
+
+## Government and diplomacy
+
+Towns elect stewards and can redirect tax receipts, enable grid wages, protect
+woodlands or close freight borders by vote. Stewards negotiate bilateral freight
+access. Recorded theft can lead to a claim, mediation, restitution or pardon.
+These are municipalities inside one technological world.

@@ -7,8 +7,9 @@ import random
 
 import commerce
 import districts
+import council
 
-MODULES = (commerce, districts)
+MODULES = (commerce, districts, council)
 ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund',
            'request', 'accept', 'refuse'}
 
@@ -209,6 +210,11 @@ def record(w, p, action, before, result, messages):
     if action in ('found', 'organize', 'raise', 'launch', 'apply', 'pledge', 'accept'):
         note(p, tick, result)
     if action == 'generate':
+        g = c['councils'].get(p['town'])
+        if g and g['grid_pay'] and g['funds'] and w['civ']['power']>before[0]:
+            g['funds'] -= 1
+            p['coins'] += 1
+            messages[p['id']].append('Earned municipal grid wage.')
         c['metrics']['generated'] += max(0, w['civ']['power'] - before[0])
     if not contract or contract['status'] != 'promised' or contract['task'] != action:
         return

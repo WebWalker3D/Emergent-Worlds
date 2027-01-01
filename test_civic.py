@@ -106,6 +106,7 @@ class TransitTests(unittest.TestCase):
         c = w['community']
         w['lands']['Pinewatch']['founded'] = 1
         districts.sync(w)
+        civic.council.sync(w)
         a,b = c['towns']['Alderfall'], c['towns']['Pinewatch']
         a['stock']['wood'] = 50
         self.assertEqual(districts.network(w,a,b), ('porter',4,4))
@@ -120,3 +121,27 @@ class TransitTests(unittest.TestCase):
         districts.finish(w,people,{},[])
         self.assertEqual(b['stock']['wood'],30)
         self.assertFalse(c['freight'])
+
+
+class CouncilTests(unittest.TestCase):
+    def test_vote_and_payment(self):
+        import council
+        w, people = world()
+        g = w['community']['councils']['Alderfall']
+        council.act(w,{},people[0],'motion','grid_pay','',{},[],[])
+        council.act(w,{},people[1],'aye',None,'',{},[],[])
+        w['tick'] = g['motion']['end']
+        council.finish(w,people,{},[])
+        self.assertTrue(g['grid_pay'])
+        g['funds'] = 1
+        settle(w,people,{1:'generate'})
+        self.assertEqual(g['funds'],0)
+        self.assertEqual(people[0]['coins'],6)
+
+    def test_restitution(self):
+        import council
+        w, people = world()
+        council.incident(w,people[1],people[0])
+        for _ in range(2):
+            council.act(w,{2:people[1]},people[0],'compensate','1','',{},[],[])
+        self.assertEqual([p['coins'] for p in people[:2]],[4,6])

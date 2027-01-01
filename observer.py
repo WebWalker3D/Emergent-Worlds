@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 import archive as store
 import records
 import civic
+import ecology
 import progress
 import gifts
 
@@ -84,7 +85,7 @@ def overview(db):
                            pressure=progress.pressure(world), prices=[progress.price(progress.costs(i)) for i in range(6)])
     return dict(world=world, people=people, deceased=deceased, development=development, feed=feed, progress=count, model=store.MODEL,
                 backend=BACKEND, language=LANGUAGE, speed=store.speed(db),
-                civicActions=sorted(civic.ACTIONS.union(*(m.ACTIONS for m in civic.MODULES))) if 'community' in world else [],
+                civicActions=sorted(civic.ACTIONS.union(ecology.ACTIONS, *(m.ACTIONS for m in civic.MODULES))) if 'community' in world else [],
                 now=time.time(), health=dict(health) if health else None, history=history[::-1],
                 events=period(db, tick)['events'], gifts=gifts.history(db, limit=5))
 

@@ -8,6 +8,7 @@ import random
 import re
 
 import civic
+import ecology
 import progress
 import naming
 import frontier
@@ -240,6 +241,7 @@ def _choices(w, people, p):
     if "community" in w and p["age"] >= 18:
         result.update(civic.options(w, people, p, result))
         result.update(civic.districts.industry(w,p))
+        result.update(ecology.options(w,p))
     elif "community" in w and p["age"]>=6:
         civic.culture.options(w, people, p, {}, result)
     keys = list(result)
@@ -571,7 +573,9 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             counts[action] = counts.get(action, 0) + 1
         if social:
             before = (w['civ']['power'], w['stocks']['Orchards'], w['civ']['soil'], w['civ']['pollution'])
-        if action in civic.ACTIONS or any(action in m.ACTIONS for m in civic.MODULES):
+        if action in ecology.ACTIONS:
+            result = ecology.act(w,p,action)
+        elif action in civic.ACTIONS or any(action in m.ACTIONS for m in civic.MODULES):
             result = civic.act(w, by_id, p, action, target, decision, messages, events, links)
         elif denial and action == "tend":
             result = denial + " No energy spent. No fallback chosen."
@@ -727,6 +731,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         events.append("The civic register opened. Residents can organize and make agreements.")
     if justice and 'community' in w:
         civic.council.justice.begin(w)
+    if "community" in w and (justice or "wildlife" in w["community"]):
+        ecology.finish(w,people,messages)
     if 'foreign' in w:
         civic.diplomacy.receive(w,incoming or [],events)
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}

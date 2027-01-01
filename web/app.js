@@ -4,9 +4,11 @@ const esc = s => String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','
 const places = {Orchards:'food',Woodlands:'wood',Quarry:'stone',Market:'market',Commons:'home',Harbor:'harbor'}
 const tabs = {world:['world','World'],history:['clock','Archive'],live:['pulse','Live'],people:['people','Residents'],progress:['rise','Technology'],names:['book','Names'],chronicle:['clock','Chronicle'],log:['log','Decision log']}
 const actions = {craft:'Craft',survey:'Survey',found:'Found town',develop:'Expand',tend:'Produce',migrate:'Move',rename:'Rename',propose:'Propose',support:'Support',oppose:'Oppose',study:'Research',explore:'Research',apply:'Prototype',restore:'Restore',generate:'Power',smelt:'Smelt',fabricate:'Fabricate',assemble:'Assemble',launch:'Launch',harvest:'Harvest',log:'Cut timber',mine:'Mine',fish:'Fish',rest:'Rest',build:'Build',visit:'Visit',talk:'Talk',seek:'Meet',vote:'Vote',steal:'Steal',trade:'Trade',share:'Share',arrival:'Arrival'}
+Object.assign(actions,{garden:'Plant garden',pot:'Pot houseplant',water:'Water houseplant',cultivate:'Tend garden',reap:'Gather vegetables',hunt:'Hunt hare',adopt:'Adopt dog',tame:'Tame horse',feed_animal:'Feed animal',play:'Play with dog',haul:'Haul timber',release_animal:'Release animal'})
 Object.assign(actions,{housing:'Build housing',forage:'Forage',raise:'Raise a child',call:'Ask for food',learn:'Learn',birth:'Birth'})
 // Spanish labels adapted from sentarou. Keep simulation keys and user names intact.
 const spanishActions = {craft:'Elaborar',survey:'Explorar',found:'Fundar pueblo',develop:'Ampliar',tend:'Producir',migrate:'Mudarse',rename:'Renombrar',propose:'Proponer',support:'Apoyar',oppose:'Oponerse',study:'Investigar',explore:'Investigar',apply:'Prototipar',restore:'Restaurar',generate:'Generar electricidad',smelt:'Fundir',fabricate:'Fabricar',assemble:'Ensamblar',launch:'Lanzar',harvest:'Cosechar',log:'Talar',mine:'Extraer',fish:'Pescar',rest:'Descansar',build:'Construir',visit:'Visitar',talk:'Conversar',seek:'Reunirse',vote:'Votar',steal:'Robar',trade:'Comerciar',share:'Compartir',arrival:'Llegada'}
+Object.assign(spanishActions,{garden:'Plantar huerto',pot:'Plantar en maceta',water:'Regar planta',cultivate:'Cuidar huerto',reap:'Recoger verduras',hunt:'Cazar liebre',adopt:'Adoptar perro',tame:'Domar caballo',feed_animal:'Alimentar animal',play:'Jugar con perro',haul:'Transportar madera',release_animal:'Liberar animal'})
 Object.assign(spanishActions,{housing:'Construir viviendas',pickpocket:'Robar moneda',court_motion:'Proponer tribunal',defend:'Defenderse',uphold:'Confirmar',dismiss:'Desestimar',forage:'Recolectar',raise:'Criar un hijo',call:'Pedir comida',learn:'Aprender',birth:'Nacimiento'})
 const spanishLabels = {
  Orchards:'Huertos',Woodlands:'Bosques',Quarry:'Cantera',Market:'Mercado',Commons:'Plaza',Harbor:'Puerto',Orbit:'Órbita',
@@ -445,11 +447,19 @@ function healthProfile(p){
   ${p.parent!=null?`<p>Parent · ${link(p.parent)}</p>`:''}
   <p>Children · ${p.children?.length?p.children.map(link).join(', '):'None'}</p></div>`
 }
+function household(p){
+ const rows=[]
+ if(p.garden)rows.push('Garden · '+(p.garden.grown?'ready to harvest':'needs tending')+' by T'+p.garden.until)
+ if(p.houseplant)rows.push('Houseplant · water by T'+p.houseplant.until)
+ if(p.animal)rows.push((p.animal.species==='horse'?'Work horse':'Pet dog')+' · feed by T'+p.animal.until)
+ return rows.join('<br>')
+}
 function profile(p){
  const ties=Object.entries(p.relationships||{}).sort((a,b)=>b[1]-a[1])
  return `<div class="card bio pad ${p.died!=null?'memorial':''}">${avatar(p,80)}<h1>${esc(p.name)}</h1><p>${esc(p.trait)} ${esc(p.role.toLowerCase())} · Age ${p.age}</p><small>${icon('pin',15)} ${label(p.place)} · ${label(p.town||'Alderfall')}</small>
   <a class="more" href="${registryLink('person:'+p.id)}">${p.former_names?.length?'Previously '+esc(p.former_names.join(', ')):'Name history'} ↗</a>
   ${healthProfile(p)}
+  ${household(p)?'<h3>Plants & animals</h3><p>'+household(p)+'</p>':''}
   ${p.guardian?'<p>Guardian · '+link(p.guardian)+'</p>':''}
   ${p.mentor?'<p>Mentor · '+link(p.mentor)+'</p>':''}
   ${p.savings?'<p>Savings · '+fmt(p.savings)+' coins</p>':''}
@@ -777,7 +787,9 @@ function civicExtras(c,w,people,link){
  const resolutions=c.resolutions.map(r=>esc(r.group)+' · '+esc(r.key)+' → '+esc(r.value)+' · '+(r.passed?'passed':'rejected'))
  const elections=(c.elections||[]).slice().reverse().map(e=>'T'+e.tick+' · '+label(e.town)+' · '+(e.winner?link(e.winner):'No winner')+' · '+Object.keys(e.ballots).length+' ballots')
  const votes=c.votes.slice().reverse().map(v=>'T'+v.end+' · '+label(v.town)+' · '+esc(v.policy)+' → '+v.value+' · '+(v.passed?'passed':'rejected'))
- return foreign+civicPanel('Elections',elections)+civicPanel('Legislation',votes)+civicPanel('Member resolutions',resolutions)+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+legal+civicPanel('Open claims',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
+ const nature=c.wildlife?civicPanel('Wildlife',Object.entries(c.wildlife).map(([town,a])=>'<b>'+label(town)+'</b> · '+a.hare+' hares · '+a.dog+' dogs · '+a.horse+' horses'))+
+  civicPanel('Gardens, pets & work animals',people.filter(p=>household(p)).map(p=>link(p.id)+'<br>'+household(p))):''
+ return foreign+nature+civicPanel('Elections',elections)+civicPanel('Legislation',votes)+civicPanel('Member resolutions',resolutions)+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+legal+civicPanel('Open claims',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
 }
 

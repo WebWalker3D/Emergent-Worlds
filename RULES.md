@@ -153,3 +153,15 @@ Gifts are optional, positive grants from outside the world. The owner can queue 
 Shared food uses the current pantry limit, timber and stone each have room for 1,000, and metal, power and parts each have room for 500. A person can hold seven food and 100 energy. A full store accepts nothing. A gift to someone who dies before delivery is recorded as unapplied. The ledger records the amount requested, accepted and discarded, with the balances immediately before and after each delivery.
 
 Gifts never change a name, law, technology, goal or action directly. Residents receive news of shared deliveries in the next decision prompt. Personal receipts enter the recipient's memory. The public Chronicle and turn records show the receipt. Replaying the same turn uses its recorded grants, and retrying an interrupted request with the same ID cannot create another grant.
+
+## Theft and peer courts
+
+An adult can risk stealing a coin from another adult at the same location. Successful coin or food theft can lead to a claim. Residents decide whether to complain, mediate, forgive or compensate. A town can vote to establish or repeal its own peer court. No town starts with one.
+
+In a court, the accused has two shifts to reply to a filed claim. Other residents can vote over the next five shifts. Neither party can vote on the case. A ruling requires at least two ballots and a majority. An upheld claim lowers accountability and requests one coin. Payment remains voluntary. The Society page shows cases and outcomes.
+
+## Gardens and animals
+
+Adults can spend one personal ration to plant a garden or pot a houseplant. Tending a garden costs five energy and prepares a harvest of five rations on a later shift. Watering a houseplant restores up to 30 energy. Gardens stay behind when the resident moves. Plants wither after 12 shifts without care.
+
+Wild hares, dogs and horses arrive gradually in ground towns with enough forest. Hunting a hare costs 15 energy and provides three rations. Fishing still draws from the harbor. A resident can spend one personal ration to domesticate a dog or horse. Playing with a dog restores up to 35 energy. A horse can haul six timber for five energy, subject to woodland stock, local forest, conservation rules and public storage. Feed the animal one personal ration every 12 shifts or it leaves. Residents may also release it. No resident starts with an animal or garden. New opportunities rotate through the decision menu. Existing care options stay available when their costs can be paid.

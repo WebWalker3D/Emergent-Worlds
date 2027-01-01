@@ -6,6 +6,7 @@ Only the active window is kept in each new frame. Prior frames remain intact.
 import random
 
 import commerce
+import ecology
 import districts
 import council
 import culture
@@ -81,6 +82,7 @@ def context(w, p):
         parts.append(f"Resident claim (unverified) #{post['author']}: {post['text']!r}")
     for module in MODULES:
         parts.extend(module.context(w, p))
+    parts.extend(ecology.context(w,p))
     return ' '.join(parts)
 
 

@@ -6,6 +6,8 @@ import subprocess
 import unittest
 
 import frontier
+import ecology
+import justice
 import naming
 import progress
 import society
@@ -50,7 +52,7 @@ class MapLogic(unittest.TestCase):
 
     def test_every_action_has_a_pose(self):
         actions = (set(society.GATHER) | set(society.ROLES.values()) | frontier.ACTIONS | progress.ACTIONS
-                   | survival.ACTIONS | set(naming.ACTIONS)
+                   | ecology.ACTIONS | justice.ACTIONS | survival.ACTIONS | set(naming.ACTIONS)
                    | {'rest', 'vote', 'build', 'talk', 'seek', 'visit', 'steal', 'trade', 'share'})
         poses = run('out.poses = Object.fromEntries(JSON.parse(process.argv[2]).map(a => [a, Actors.POSES[a] || null]))',
                     sorted(actions))['poses']

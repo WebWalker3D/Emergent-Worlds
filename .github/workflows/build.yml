@@ -63,7 +63,7 @@ jobs:
           program = Path("dist") / ("Go.exe" if os.name == "nt" else "Go")
           package = os.environ["PACKAGE"]
           with zipfile.ZipFile(package, "w") as archive:
-              for path in (program, Path("LICENSE"), Path("README.md"), Path("RULES.md")):
+              for path in (program, Path("LICENSE"), Path("README.md"), Path("RULES.md"), Path("CHANGELOG.md"), Path("AGENCY.md"), Path("DEPLOYMENT.md"), Path("IMPLEMENTATION_STATUS.md"), Path("SERVER_HANDOFF.md"), Path("ROADMAP.md")):
                   info = zipfile.ZipInfo.from_file(path, arcname=path.name)
                   info.create_system = 3
                   info.external_attr = (0o100755 if path == program else 0o100644) << 16
@@ -173,6 +173,8 @@ jobs:
           - Mac with Apple silicon → **macOS-arm64** → open **Go**
 
           The browser opens automatically. Leave Go running to watch 100 residents live. First launch downloads Qwen3 (2.50 GB) and llama.cpp. Allow 8 GB of free space. Use Ctrl+C to stop and reopen Go to resume your world.
+
+          **Society and resident agency** — Launch Go with `--society` to enable civic life, personal projects and public history. Back up existing saves first. See CHANGELOG.md inside the ZIP for upgrade instructions and changes.
 
           **Optional gifts** — Open the Gifts launcher beside Go to send resources. The observer stays read-only. The Chronicle records what arrived, where it went and how much fit. To upgrade, stop your old Go and use the new one with the same data folder.
 

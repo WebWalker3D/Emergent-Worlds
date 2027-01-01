@@ -60,6 +60,9 @@ class CivicTests(unittest.TestCase):
         r = simulate.prepare(w, people, people[1], [], 0)
         self.assertIn('Club', r['body']['prompt'])
         self.assertIn('generate', r['options'])
+        self.assertIn('Blackouts drain energy but do not prevent meals', r['body']['prompt'])
+        w['civ']['power'] = 5
+        self.assertNotIn('Grid gap now',simulate.prepare(w,people,people[1],[],0)['body']['prompt'])
 
 
 class MarketTests(unittest.TestCase):

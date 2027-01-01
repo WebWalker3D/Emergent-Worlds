@@ -81,6 +81,14 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         text.append('Naming is optional. Only if choosing rename or propose, put ONLY the new name in speech (1–4 words, 2–32 letters/spaces), and explain why in reason.')
     if 'civ' in world and 'community' not in world:
         text.append('Research or prototyping consumes 12 energy. Lives and public stores persist between turns.')
+    if 'community' in world and civic.demand(world):
+        c = world['civ']
+        if c['power'] < civic.demand(world):
+            text.append('Grid gap now: '+str(civic.demand(world)-c['power'])+
+                        ' power. Blackouts drain energy but do not prevent meals. '
+                        'Food production cannot supply electricity.')
+            if 'generate' in choices:
+                text.append('generate supplies electricity this shift. A pledge alone supplies none.')
     if 'community' in world and attempt>=2:
         # Preserve every binding while shortening descriptions on repeated failures.
         for index,line in enumerate(text):

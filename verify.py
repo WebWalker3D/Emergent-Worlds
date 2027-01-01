@@ -61,7 +61,7 @@ def verify(db, start=1, backfill=False):
         effects, events, links = society.resolve(
             prior, people, decisions, audit, enable='civ' in expected,
             registry='names' in expected, expansion='lands' in expected, survival=activating,
-            employment='employment' in expected, community='community' in expected,
+            employment='employment' in expected, community=expected.get('community',{}).get('version',0),
             incoming=expected.get('foreign',{}).get('inbox'))
         receipts = gifts.replay(db, prior, people, events)
         if activating:

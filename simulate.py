@@ -37,7 +37,7 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         memories = memories[:1]
     if 'community' in world:
         # Keep recent observations and the remote memory within a smaller prompt.
-        memories = [dict(m, memory=m['memory'][:128]) for m in memories]
+        memories = [dict(m, memory=m['memory'][:96]) for m in memories]
     choices = society.options(world, people, p)
     keys = list(choices)
     seed = (random.randrange(2**31) if RUN_SEED is None else
@@ -50,7 +50,7 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
             text.append(public_gifts)
         if drive:
             text.append(drive)
-        text.append('Memories:')
+        text.append('Past outcomes (goals can change):')
     else:
         when = f"{world['season']} day {world['day']}, {world['phase']}, {world['weather']}"
         text = [when, f"{p['name']}, {p['age']}, {p['trait']} {p['role']} at {p['place']}",

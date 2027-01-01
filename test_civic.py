@@ -223,3 +223,29 @@ class MemberTests(unittest.TestCase):
             settle(w,people,{})
         self.assertTrue(w['community']['groups']['1']['restricted'])
         self.assertNotIn('enroll',society.options(w,people,people[2]))
+
+class ContinuityTests(unittest.TestCase):
+    def test_grid_uses_backup_only_on_shortfall(self):
+        w, people = world()
+        town = w['community']['towns']['Alderfall']
+        town['buildings']['Substation'] = dict(built=1, condition=100, builder=1)
+        town['battery'] = 2
+        w['civ']['power'] = 5
+        settle(w, people, {})
+        self.assertEqual(town['battery'], 2)
+        settle(w, people, {})
+        self.assertEqual(town['battery'], 1)
+
+    def test_activation_keeps_inventory_and_history(self):
+        import copy
+        w, people = world()
+        del w['community']
+        w['lands']['Pinewatch'].update(founded=1,level=3)
+        w['stocks']['Woodlands'] = 125
+        original = copy.deepcopy((w,people))
+        civic.begin(w, people)
+        self.assertEqual(w['community']['towns']['Pinewatch']['forest'],50)
+        for t in w['community']['towns'].values():
+            self.assertFalse(any(t['stock'].values()) or t['buildings'] or t['battery'])
+        del w['community']
+        self.assertEqual((w,people),original)

@@ -48,14 +48,15 @@ def brief(w, people, p, attempt):
     local = w.get('information')=='local'
     pantry = w['food']
     unfed = sum(q['food']==0 for q in people)
-    notice = 'Pantry covers current need' if unfed<=pantry else 'Pantry shortage'
+    notice = ('Shared meals automatic even at zero personal food. '
+              f"Pantry covers all {unfed} without personal food." if unfed<=pantry
+              else f"{unfed} lack personal food. Local reserves and pantry may run short.")
     gear = p.get('tool')
     notes = [f"T{w['tick']+1} {w['season']} {w['phase']} {w['weather']}. "
              f"{p['name']} #{p['id']}, age {p['age']}, {p['trait']} {p['role']}, {p['town']}/{p['place']}.",
              f"Energy {p['energy']}, health {p['health']}, nutrition {p['nutrition']}, "
              f"food {p['food']}, missed {p['hunger']}, coins {p['coins']}. "
-             "Eat one personal, local or shared ration per shift. Hunger damages health. "
-             "Only actions transfer goods. "+notice+'.',
+             "Meals use personal, town then public food. Misses harm nutrition. "+notice,
              f"Belief: {p['belief']}. Goal: {p['motivation']}.",
              f"Food law: {w['policy']}. Equipment: {gear['name'] if gear else 'none'}. "
              f"Skills {p['expertise']}. Last power shortage {c['shortage']}. "
@@ -66,6 +67,9 @@ def brief(w, people, p, attempt):
             name,r = civic.choose(others,w,p)
             notes.append(f"{name} via {r['source']} T{r['tick']}: food {r['food']}, timber {r['wood']}.")
     else:
+        if pantry >= len(people):
+            notes.append(f"Pantry holds {pantry//len(people)} full shifts for everyone before spoilage. "
+                         "Food gathering is optional. Weigh other goals too.")
         notes.append(f"Public food {pantry}/{w['pantry_capacity']}, wood {w['wood']}, "
                      f"stone {w['stone']}, funds {w['treasury']}, power {c['power']}, "
                      f"metal {c['metal']}, parts {c['parts']}, soil {c['soil']}, pollution {c['pollution']}. "
@@ -73,7 +77,8 @@ def brief(w, people, p, attempt):
     employment = w.get('employment',{}).get(p['town'])
     if employment:
         notes.append(f"Local jobs last shift: {employment['applications']} applied, "
-                     f"{employment['filled']}/{employment['capacity']} filled.")
+                     f"{employment['filled']}/{employment['capacity']} filled. "
+                     f"Blocked by slots/storage/inputs: {employment['jobs']}/{employment['storage']}/{employment['supplies']}.")
     if attempt<2:
         kin = [q for q in people if q['id'] in p.get('children',[]) or q['id']==p.get('parent')]
         if kin:

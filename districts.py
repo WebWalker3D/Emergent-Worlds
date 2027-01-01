@@ -10,7 +10,8 @@ def sync(w):
     for name, site in w['lands'].items():
         if site['founded'] is not None and name!='Orbit':
             c['towns'].setdefault(name, dict(stock=dict(food=0,wood=0,stone=0,metal=0),
-                                             battery=0, forest=80, buildings={}))
+                                             battery=0, forest=(min(100, w['stocks']['Woodlands'] * 100 // 250)
+                                                                if c['version'] >= 2 else 80), buildings={}))
 
 
 def begin(w, people):
@@ -140,7 +141,10 @@ def before_grid(w, people):
     protected = set()
     for name,t in towns.items():
         occupants = [p for p in people if p['town']==name]
-        if occupants and w['civ']['power']<civic.demand(w) and working(t,'Substation') and t['battery']:
+        # Grid demand has already been debited. Remaining power is next shift's reserve.
+        outage = (w['civ']['shortage'] if w['community']['version'] >= 2
+                  else w['civ']['power'] < civic.demand(w))
+        if occupants and outage and working(t,'Substation') and t['battery']:
             t['battery'] -= 1
             protected.add(name)
         if working(t,'Clinic'):

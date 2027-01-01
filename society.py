@@ -719,7 +719,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     if social:
         civic.finish(w, people, messages, events)
     elif community:
-        civic.begin(w, people)
+        civic.begin(w, people, 2 if community is True else community)
+        if w['community']['version'] >= 2:
+            w['community']['metrics']['wasted'] = overflow
+            w['community']['outages'] = [int(bool(w['civ']['shortage']))]
         events.append("The civic register opened. Residents can organize and make agreements.")
     if 'foreign' in w:
         civic.diplomacy.receive(w,incoming or [],events)

@@ -17,10 +17,10 @@ ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund
            'request', 'accept', 'refuse'}
 
 
-def begin(w, people):
+def begin(w, people, version=2):
     if 'community' in w:
         return
-    w['community'] = dict(version=1, since=w['tick'], groups={}, board=[], agreements={},
+    w['community'] = dict(version=version, since=w['tick'], groups={}, board=[], agreements={},
                           recent=[], sequence=0, outages=[], metrics={})
     for module in MODULES:
         module.begin(w, people)
@@ -65,8 +65,10 @@ def context(w, p):
     c = w['community']
     pid = p['id']
     parts = []
-    if demand(w):
+    if demand(w) and c['outages']:
         parts.append(f"Grid needs {demand(w)}/shift. Blackouts {sum(c['outages'])}/{len(c['outages'])} recent shifts.")
+    if demand(w):
+        parts.append(f"Demand {demand(w)} power. A shortfall costs each unprotected resident 3 energy.")
     active = c['agreements'].get(str(pid))
     if active:
         parts.append(f"Your {active['status']}: {active['task']} by T{active['due']}.")

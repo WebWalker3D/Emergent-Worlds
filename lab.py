@@ -12,6 +12,7 @@ import sys
 
 import archive
 import records
+import diagnostics
 import society
 import verify
 
@@ -172,6 +173,9 @@ def matrix(config, root):
                     with closing(read(source)) as db:
                         verify.verify(db,start+1)
                         end = archive.latest(db)['tick']
+                        if end>start:
+                            result = diagnostics.report(db,start+1,end)
+                            (dest/'report.json').write_text(json.dumps(result,indent=2),encoding='utf8')
                         if end!=start+turns and archive.residents(db,end):
                             raise RuntimeError('Unexpected experiment length')
                         row = dict(run=dest.name,seed=seed,start=start,**metrics(db,end))
@@ -193,7 +197,17 @@ def main():
         sub.add_argument('output',type=Path)
         if name=='fork':
             sub.add_argument('--tick',type=int)
+    summary = commands.add_parser('report')
+    summary.add_argument('source',type=Path)
+    summary.add_argument('--start',type=int)
+    summary.add_argument('--end',type=int)
     args = parser.parse_args()
+    if args.action=='report':
+        with closing(read(args.source)) as db:
+            end = args.end if args.end is not None else archive.latest(db)['tick']
+            start = args.start if args.start is not None else max(1,end-47)
+            print(json.dumps(diagnostics.report(db,start,end),indent=2))
+        return
     if args.action=='fork':
         fork(args.source,args.output,args.tick)
     elif args.action=='export':

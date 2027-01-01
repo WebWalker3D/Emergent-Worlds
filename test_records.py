@@ -2,7 +2,7 @@ import io
 import json
 import sqlite3
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from unittest.mock import patch
 
 import archive
@@ -47,3 +47,13 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(data['rows']),5)
         self.assertEqual(data['rows'][4]['actions']['notice'],100)
         self.assertEqual(data['rows'][4]['attempts'],100)
+
+    def test_decision_report(self):
+        import diagnostics
+        with closing(sample()) as db:
+            report = diagnostics.report(db,3,4)
+            self.assertEqual(report['attempts']['accepted'],200)
+            self.assertEqual(report['actions']['notice'],dict(offered=200,chosen=200))
+            self.assertEqual(report['resources']['generation_shifts_measured'],2)
+            self.assertIsNone(report['p95_prompt'])
+            self.assertEqual(report['exact_reason_repeats'],100)

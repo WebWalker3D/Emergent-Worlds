@@ -93,3 +93,11 @@ Members can invite others, vote on admission rules, purpose and dissolution,
 fund campaign notices and volunteer for three successive work commitments.
 Deadlines can be renegotiated once and a counterparty may forgive a missed
 commitment. Residents still choose each actual work shift.
+
+## Inspect a run
+
+`python3 observer.py --archive path/to/alder.sqlite3 --port 17881` opens a
+read-only local observer without a model. `python3 lab.py report path/to/alder.sqlite3`
+reports the last 48 settled turns by default. Use --start and --end for an
+inclusive range. Counts compare offered options with primary accepted decisions,
+not fallback outcomes. Token diagnostics use available usage records only.

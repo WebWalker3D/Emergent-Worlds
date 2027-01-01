@@ -238,5 +238,29 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def watch(path, port):
+    """Serve a saved archive without starting a simulation or model."""
+    global BACKEND
+    if path:
+        store.DB = path.resolve()
+        with closing(store.connect(readonly=True)) as db:
+            store.latest(db)
+            latest = db.execute("SELECT request FROM attempts WHERE status='accepted' ORDER BY id DESC LIMIT 1").fetchone()
+            if latest:
+                request = store.unpack(latest['request'])
+                BACKEND = request.get('runtime','recorded')
+                store.MODEL = request.get('body',{}).get('model','unknown')
+            else:
+                BACKEND, store.MODEL = 'archive', 'No decisions yet'
+    with ThreadingHTTPServer(('127.0.0.1',port), Handler) as http:
+        print(f'Observer: http://127.0.0.1:{http.server_port}/',flush=True)
+        http.serve_forever()
+
+
 if __name__ == '__main__':
-    ThreadingHTTPServer(('127.0.0.1',17881), Handler).serve_forever()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--archive',type=Path)
+    parser.add_argument('--port',type=int,default=17881)
+    args = parser.parse_args()
+    watch(args.archive,args.port)

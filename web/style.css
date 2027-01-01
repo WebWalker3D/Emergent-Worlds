@@ -385,3 +385,6 @@ header nav{min-width:0;overflow-x:auto}
 .trendGrid b{display:block;font-size:22px}
 #news{max-height:510px;overflow:auto;overflow-wrap:anywhere}
 #trends,#followed{margin:20px 0}
+
+header .status{flex-shrink:0;white-space:nowrap}
+@media(max-width:550px){header #readonly{display:none}}

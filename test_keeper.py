@@ -104,3 +104,62 @@ class KeeperTests(unittest.TestCase):
         verify.verify(self.db)
         self.assertEqual(json.loads(self.request(path,self.gift)[1])['gift']['status'],'applied')
         self.assertEqual(len(gifts.history(self.db)),2)
+
+    def test_clock_authorization_and_persistence(self):
+        path=self.owner+'/api/speed'
+        body={'speed':'half'}
+        self.assertEqual(self.request(path,body,False)[0],401)
+        self.assertEqual(self.request(path,body,Origin=self.public)[0],403)
+        self.assertEqual(self.request(self.public+'/api/speed',body)[0],501)
+        for invalid in ('turbo',None,1,[],False):
+            self.assertEqual(self.request(path,{'speed':invalid})[0],400)
+        self.assertEqual(archive.speed(self.db),'full')
+        for speed in ['half','quarter','pause','full']:
+            self.assertEqual(self.request(path,{'speed':speed})[0],200)
+            archive.initialize(self.db,society.genesis)
+            self.assertEqual(archive.speed(self.db),speed)
+            for url in (self.public+'/api/world',self.owner+'/api/status'):
+                self.assertEqual(json.loads(self.request(url)[1])['speed'],speed)
+        self.assertEqual(archive.latest(self.db)['tick'],0)
+
+    def test_pause_mid_turn_restart_and_hold_last_decision(self):
+        from test_records import fake
+        path=self.owner+'/api/speed'
+        def speed(name):
+            self.assertEqual(self.request(path,{'speed':name})[0],200)
+        ids=[]
+        def model(request,aid,updates):
+            ids.append(aid)
+            if len(ids) in (2,100):
+                speed('pause')
+            return fake(request,aid,updates)
+        class Restart(Exception):
+            pass
+        with simulate.futures.ThreadPoolExecutor(1) as pool, patch('simulate.infer',side_effect=model), patch('simulate.PARALLEL',1):
+            for count in (2,100):
+                with patch('simulate.time.sleep',side_effect=Restart), self.assertRaises(Restart):
+                    simulate.turn(self.db,pool)
+                self.assertEqual(len(ids),count)
+                self.assertEqual(archive.latest(self.db)['tick'],0)
+                self.assertEqual(self.db.execute("SELECT COUNT(*) FROM attempts WHERE status='accepted'").fetchone()[0],count)
+                archive.initialize(self.db,society.genesis)
+                self.assertEqual(archive.speed(self.db),'pause')
+                with patch('simulate.time.sleep',side_effect=Restart), self.assertRaises(Restart):
+                    simulate.turn(self.db,pool)
+                self.assertEqual(len(ids),count)
+                speed('full')
+            self.assertTrue(simulate.turn(self.db,pool))
+            self.assertEqual(len(ids),100)
+            verify.verify(self.db)
+
+    def test_pacing_scales_and_never_catches_up_in_bursts(self):
+        pacer=simulate.Pacer(self.db,1,100)
+        pacer.unit=.36
+        pacer.last=100
+        self.assertAlmostEqual(pacer.delay('half',100),.76)
+        self.assertAlmostEqual(pacer.delay('quarter',100),1.56)
+        self.assertEqual(pacer.delay('pause',500),float('inf'))
+        self.assertEqual(pacer.delay('quarter',600),0)
+        pacer.last=600
+        self.assertAlmostEqual(pacer.delay('quarter',600),1.56)
+        self.assertEqual(pacer.delay('full',600),0)

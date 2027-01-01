@@ -1,4 +1,4 @@
-"""Private controls for queuing gifts. Always bound to a separate loopback socket."""
+"""Private controls for simulation speed and gifts. Always bound to a separate loopback socket."""
 import argparse
 from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,13 +85,17 @@ class Handler(BaseHTTPRequestHandler):
                 world = archive.latest(db)
                 people = [p for p in archive.residents(db, world['tick']) if not p.get('died')]
                 records = gifts.history(db)
+                speed = archive.speed(db)
+                counts = dict(db.execute("SELECT status,count(*) FROM attempts WHERE tick=? GROUP BY status",
+                                         (world['tick']+1,)))
         except (sqlite3.Error, TypeError):
             return self.reply(503, {"error": "The world is starting. Please try again shortly."})
         self.reply(200, dict(world=world, people=people, resources=gifts.RESOURCES,
-                             personal=gifts.PERSONAL, gifts=records))
+                             personal=gifts.PERSONAL, gifts=records, speed=speed,
+                             ready=counts.get('accepted',0), active=counts.get('running',0)))
 
     def do_POST(self):
-        if self.path != '/api/gifts':
+        if self.path not in ('/api/gifts','/api/speed'):
             return self.reply(404, {"error": "Unknown page."})
         if not self.authorized():
             return
@@ -102,6 +106,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(413, {"error": "Invalid request length."})
         try:
             body = json.loads(self.rfile.read(int(length)))
+            if self.path == '/api/speed':
+                if (not isinstance(body,dict) or set(body)!={'speed'} or
+                        not isinstance(body['speed'],str) or body['speed'] not in archive.SPEEDS):
+                    raise ValueError("Choose Full, Half, Quarter or Pause.")
+                with closing(archive.connect()) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    if db.execute("UPDATE clock_control SET speed=? WHERE id=1",(body['speed'],)).rowcount!=1:
+                        raise sqlite3.OperationalError("Clock unavailable")
+                return self.reply(200, body)
             if not isinstance(body, dict) or set(body) != {'resource','amount','pid','request_id'}:
                 raise ValueError("Expected one gift and one request ID.")
             with closing(archive.connect()) as db, db:

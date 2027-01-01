@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<title>Alderfall · Private grants</title>
+<title>Alderfall · Owner controls</title>
 <script>
 (() => {
   const incoming = new URLSearchParams(location.hash.slice(1)).get('key');
@@ -140,6 +140,12 @@ dialog button{padding:12px 17px}
   #ledger .tabs{width:100%}
   .inputs{grid-template-columns:1.25fr 1fr}
 }
+#clock{margin-top:20px}
+#clock .tabs{margin:14px 0 10px}
+#clock button{min-height:44px}
+#clock small{font-weight:400}
+#clock button[aria-pressed=true] small{color:inherit}
+@media(max-width:500px){#clock .tabs{display:grid;grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -161,16 +167,26 @@ dialog button{padding:12px 17px}
 <main class="shell">
   <section class="card" id="locked">
     <span data-icon="lock" class="gold"></span>
-    <h1>Private grants</h1>
+    <h1>Owner controls</h1>
     <p id="access">Checking access…</p>
     <button id="reconnect" hidden>Try again</button>
   </section>
   <div id="console" hidden>
     <div class="row spread">
-      <h1>Resource grants</h1>
+      <h1>Owner controls</h1>
       <div id="connection" role="status">Connecting</div>
     </div>
     <p id="date"></p>
+    <section class="card pad" id="clock">
+      <div class="row spread"><h2><span data-icon="history"></span>Simulation speed</h2><small id="count"></small></div>
+      <div class="tabs" role="group" aria-label="Simulation speed">
+        <button data-speed="full">Full <small>100%</small></button>
+        <button data-speed="half">Half <small>50%</small></button>
+        <button data-speed="quarter">Quarter <small>25%</small></button>
+        <button data-speed="pause">Pause</button>
+      </div>
+      <p class="soft" id="clockNote" role="status"></p>
+    </section>
     <p id="notice" role="status"></p>
     <div class="layout">
       <section class="card">
@@ -425,8 +441,34 @@ dialog button{padding:12px 17px}
   }
   each('[data-filter]',b=>b.onclick=()=>{filter=b.dataset.filter;updateHistory();});
 
+  let adjusting=false;
+  function showClock(){
+    each('[data-speed]',b=>b.setAttribute('aria-pressed',String(b.dataset.speed===state.speed)));
+    text('#count',state.ready+' of '+state.people.length+' decided · '+state.active+' generating');
+    text('#clockNote',state.speed==='pause'
+      ? 'Paused. Current requests can finish. Accepted decisions stay saved until you choose a speed.'
+      : 'Speed is saved across restarts. Slower speeds spread requests through each turn. Actual timing varies with the model.');
+  }
+  each('[data-speed]',b=>b.onclick=async()=>{
+    if(adjusting||!token)return;
+    adjusting=true;
+    ++revision;
+    each('[data-speed]',el=>el.disabled=true);
+    try{
+      const r=await api('/api/speed',{speed:b.dataset.speed});
+      if(!r.ok)throw new Error();
+      state.speed=r.data.speed;
+      showClock();
+    }catch{
+      text('#clockNote','Could not confirm the speed. Check the selected speed after reconnecting.');
+    }finally{
+      adjusting=false;
+      each('[data-speed]',el=>el.disabled=false);
+      refresh();
+    }
+  });
   async function refresh() {
-    if (loading || sending || !token) return;
+    if (loading || adjusting || sending || !token) return;
     loading=true;
     const current=++revision;
     try {
@@ -435,6 +477,7 @@ dialog button{padding:12px 17px}
       if (!result.ok) throw new Error();
       const first=!state;
       state=result.data;
+      showClock();
       online=true;
       const w=state.world;
       text('#name',w.names?.labels?.Alderfall||'Alderfall');

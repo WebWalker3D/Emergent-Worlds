@@ -25,6 +25,16 @@ def connect(readonly=False):
     return db
 
 
+SPEEDS = {'full': 1, 'half': 0.5, 'quarter': 0.25, 'pause': 0}
+
+
+def speed(db):
+    # Read-only observers can open archives from before pacing was available.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clock_control'").fetchone():
+        return 'full'
+    return db.execute("SELECT speed FROM clock_control WHERE id=1").fetchone()[0]
+
+
 def initialize(db, genesis):
     db.executescript("""
     PRAGMA journal_mode=WAL;
@@ -47,6 +57,11 @@ def initialize(db, genesis):
         id INTEGER PRIMARY KEY, tick INTEGER, subject TEXT, pid INTEGER, data BLOB);
     CREATE INDEX IF NOT EXISTS name_history ON names(subject,id);
     CREATE UNIQUE INDEX IF NOT EXISTS chosen ON attempts(tick,pid) WHERE status='accepted';
+    CREATE TABLE IF NOT EXISTS clock_control(
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        speed TEXT NOT NULL CHECK(speed IN ('full','half','quarter','pause')),
+        seconds_per_call REAL);
+    INSERT OR IGNORE INTO clock_control VALUES(1,'full',NULL);
     CREATE TABLE IF NOT EXISTS health(id INTEGER PRIMARY KEY,updated REAL, note TEXT);
     CREATE TABLE IF NOT EXISTS broadcast(id INTEGER PRIMARY KEY, payload BLOB);
     """)

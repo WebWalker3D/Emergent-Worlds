@@ -18,7 +18,7 @@ class PublicObserver(unittest.TestCase):
                           if line.strip().startswith('location ~ ^/live/api/'))
         for name in relay.ROUTES | {'live','trends','snapshot'}:
             self.assertTrue(re.fullmatch(expression,'/live/api/'+name))
-        for name in ('keeper','export','completion','fork'):
+        for name in ('keeper','export','completion','fork','speed'):
             self.assertNotIn(name,relay.ROUTES)
             self.assertFalse(re.fullmatch(expression,'/live/api/'+name))
 

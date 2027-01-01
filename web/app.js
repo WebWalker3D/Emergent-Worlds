@@ -15,7 +15,7 @@ const spanishLabels = {
  Clear:'Despejado',Cloudy:'Nublado',Windy:'Ventoso',Rain:'Lluvia',Storm:'Tormenta',Snow:'Nieve',
  'Equal shares':'Reparto equitativo','Common table':'Mesa común','Private stores':'Reservas privadas',
  Irrigation:'Riego',Breakwater:'Rompeolas','Tree nursery':'Vivero',Stoneworks:'Cantería',Granary:'Granero',Bathhouse:'Casa de baños',
- Archive:'Archivo', Society:'Sociedad', World:'Mundo', Live:'En vivo', Residents:'Residentes', Technology:'Tecnología', Names:'Nombres',
+ Full:'Normal', Half:'Mitad', Quarter:'Cuarto', Archive:'Archivo', Society:'Sociedad', World:'Mundo', Live:'En vivo', Residents:'Residentes', Technology:'Tecnología', Names:'Nombres',
  Chronicle:'Crónica', 'Decision log':'Registro de decisiones', 'Read only':'Solo lectura',
  'Live inference':'Inferencia en vivo', 'Live decisions':'Decisiones en vivo', 'View log':'Ver registro',
  'Watch inference':'Ver inferencia', 'Name history':'Historial de nombres', Settlements:'Asentamientos',
@@ -824,6 +824,7 @@ function showStream(){
  if(view==='live'){
   if(!$('#slots'))return
   $('#working').textContent=d.slots.length===0&&state.health?.note==='Settled'?'Turn settled · Preparing the next calls':d.slots.length+' generating · '+d.ready+' decided · '+Math.max(0,total-d.slots.length-d.ready)+' waiting · '+fmt(total)+' total'
+  if(state.speed==='pause')$('#working').textContent=tr('Paused')+' · '+d.ready+'/'+total+' decided · '+d.slots.length+' finishing'
   $('#turnCount').textContent='Turn '+fmt(d.tick)
   $('#slotBar i').style.width=pc(d.ready,total)+'%'
   for(const slot of document.querySelectorAll('.slot')){
@@ -916,8 +917,14 @@ async function poll(){
   roster.clear()
   for(const p of [...state.people,...state.deceased])roster.set(p.id,p)
   headingName()
-  const healthy=state.health&&state.now-state.health.updated<30&&!state.health.note.startsWith('Paused')&&!state.health.note.startsWith('Retrying')
+  const paused=state.speed==='pause'
+  const healthy=!paused&&state.health&&state.now-state.health.updated<30&&!state.health.note.startsWith('Paused')&&!state.health.note.startsWith('Retrying')
   $('#live').textContent=tr(!state.people.length?'Ended':healthy?'Live':state.health?.note.startsWith('Retrying')?'Retrying':'Paused')
+  if(paused)$('#live').textContent=tr('Paused')
+  else if(state.speed){
+   const mode={full:'Full',half:'Half',quarter:'Quarter'}[state.speed]
+   $('#live').textContent+=' · '+tr(mode)+' '+({full:'1×',half:'½×',quarter:'¼×'}[state.speed])
+  }
   $('#live').className=state.people.length&&healthy?'live':''
   if(!healthy&&$('#working'))$('#working').textContent=state.health?.note||'Waiting for simulator'
   if(!last)go()

@@ -223,6 +223,43 @@ def broadcast(db, tick, active, choices, total=100):
     db.execute('INSERT OR REPLACE INTO broadcast VALUES(1,?)', (store.pack(payload),))
 
 
+class Pacer:
+    """Use recent unthrottled throughput, including the normal four-second intermission."""
+    def __init__(self, db, tick, total):
+        self.total = total
+        self.start = time.monotonic()
+        self.last = None
+        self.full = True
+        self.unit = db.execute("SELECT seconds_per_call FROM clock_control WHERE id=1").fetchone()[0]
+        if self.unit is None:
+            # Existing worlds start with a measurement even before the first new settlement.
+            row = db.execute("""SELECT (max(ended)-min(started))/count(*) FROM attempts
+                                WHERE tick=? AND status='accepted'""",(tick-1,)).fetchone()
+            self.unit = row[0] or 0.4
+            # Never use a throttled turn as a new baseline after restart.
+            with db:
+                db.execute('UPDATE clock_control SET seconds_per_call=? WHERE id=1',(self.unit,))
+
+    def delay(self, mode, now):
+        if mode == 'full':
+            return 0
+        self.full = False
+        if mode == 'pause':
+            return float('inf')
+        if self.last is None:
+            return 0
+        target = (self.unit*self.total + 4) / store.SPEEDS[mode]
+        # Never accumulate dispatch credits while paused or waiting for a model slot.
+        interval = (target - 4) / self.total
+        return max(0, self.last + interval - now)
+
+    def record(self, db):
+        if self.full:
+            unit = (time.monotonic()-self.start)/self.total
+            db.execute("""UPDATE clock_control SET seconds_per_call=
+                          coalesce(0.7*seconds_per_call + 0.3*?, ?) WHERE id=1""",(unit,unit))
+
+
 def turn(db, pool, incoming=None):
     world = store.latest(db)
     if 'foreign' in world and incoming is None:
@@ -255,10 +292,22 @@ def turn(db, pool, incoming=None):
     random.Random(tick).shuffle(waiting)
     jobs, active, updates = {}, {}, SimpleQueue()
     disconnected = False
+    pacer = Pacer(db,tick,len(people))
+    pacer.full = not choices
+    last_beat = 0
+    previous_mode = None
     while waiting or jobs:
         with db:
-            heartbeat(db, 'Deliberating')
-            while waiting and len(jobs) < PARALLEL:
+            # Serialize admission with owner writes. Never sleep or wait for a model under the lock.
+            db.execute('BEGIN IMMEDIATE')
+            mode = store.speed(db)
+            now = time.monotonic()
+            delay = pacer.delay(mode,now)
+            if previous_mode != mode or now-last_beat >= 3:
+                heartbeat(db, 'Paused · owner' if mode=='pause' else 'Deliberating')
+                broadcast(db,tick,active,choices,len(people))
+                previous_mode, last_beat = mode, now
+            while waiting and len(jobs) < PARALLEL and not delay:
                 p = waiting.pop()
                 pid = p['id']
                 tries = db.execute('SELECT COUNT(*) FROM attempts WHERE tick=? AND pid=?', (tick, pid)).fetchone()[0]
@@ -268,7 +317,13 @@ def turn(db, pool, incoming=None):
                 free = set(range(PARALLEL)) - {v['slot'] for v in active.values()}
                 active[aid] = dict(id=aid, pid=pid, text='', slot=min(free), started=time.time())
                 jobs[pool.submit(infer, request, aid, updates)] = (aid, pid)
-        done, _ = futures.wait(jobs, timeout=.12, return_when=futures.FIRST_COMPLETED)
+                pacer.last = time.monotonic()
+                delay = pacer.delay(mode,pacer.last)
+        if not jobs:
+            time.sleep(min(.25,delay))
+            continue
+        timeout = min(.12,delay) if waiting and delay and len(jobs)<PARALLEL else .12
+        done, _ = futures.wait(jobs, timeout=timeout, return_when=futures.FIRST_COMPLETED)
         with db:
             while not updates.empty():
                 aid, delta = updates.get()
@@ -297,14 +352,26 @@ def turn(db, pool, incoming=None):
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
         enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming)
     assert world['tick'] == tick
-    with db:
-        receipts = gifts.apply(db, world, people, events)
-        if activating:
-            gifts.announce(db, world, events)
-        gifts.remember(receipts, effects)
-        store.save(db, world, people, choices, effects, events, links, audit)
-        heartbeat(db, 'Settled')
-        broadcast(db, tick+1, {}, {}, sum(not p.get("died") for p in people))
+    # Even with every decision accepted, Pause holds the boundary. A restart
+    # reconstructs the same settlement from those accepted calls.
+    while True:
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            if store.speed(db) != 'pause':
+                receipts = gifts.apply(db, world, people, events)
+                if activating:
+                    gifts.announce(db, world, events)
+                gifts.remember(receipts, effects)
+                store.save(db, world, people, choices, effects, events, links, audit)
+                pacer.record(db)
+                heartbeat(db, 'Settled')
+                broadcast(db, tick+1, {}, {}, sum(not p.get("died") for p in people))
+                break
+            pacer.full = False
+            if time.monotonic()-last_beat >= 3 or previous_mode != 'pause':
+                heartbeat(db, 'Paused · owner')
+                previous_mode, last_beat = 'pause', time.monotonic()
+        time.sleep(.25)
     print('Settled turn', tick, events, flush=True)
     return True
 

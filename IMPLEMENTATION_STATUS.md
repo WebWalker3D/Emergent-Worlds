@@ -35,3 +35,10 @@ towns. Manuals, teaching, school bonuses, career qualification, traditions,
 guardianship and family memories can carry knowledge between residents.
 These are short works (100 characters). The library retains 60 titles and
 the calendar 16 customs. Focus is an optional shift spent selecting a field.
+
+## Observer
+
+Archive supports shareable #history/NUMBER links, recorded town map playback,
+settlement bulletins, favorites on this browser, action counts and 48-turn charts.
+Profiles show a clickable graph of the ten strongest bonds. Society renders
+town reserves, open agreements, public texts and recent outcomes.

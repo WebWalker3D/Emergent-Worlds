@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import archive as store
+import records
 import progress
 import gifts
 
@@ -97,6 +98,10 @@ def query(db, route, args):
     pid = number('pid')
     tick = number('tick')
     before = number('before', 10**13)
+    if route == '/api/snapshot' and tick is not None:
+        return records.snapshot(db,tick)
+    if route == '/api/trends' and tick is not None:
+        return dict(rows=list(records.series(db,tick)))
     if route == '/api/world':
         return overview(db)
     if route == '/api/gifts':

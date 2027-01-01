@@ -377,3 +377,11 @@ header .shell{gap:clamp(16px,2.2vw,34px)}nav{gap:clamp(14px,1.6vw,26px)}nav a{wh
 .civicGrid section{max-height:420px;overflow:auto;overflow-wrap:anywhere}
 .civicGrid p+p{border-top:1px solid var(--line);padding-top:10px}
 header nav{min-width:0;overflow-x:auto}
+.timeline{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.timeline input{flex:1;min-width:130px;accent-color:#62dcbb}
+.tiesGraph{width:100%;font-size:11px;fill:currentColor;text-anchor:middle}
+.trendGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;margin-top:12px}
+.trendGrid>div{background:var(--panel);border-radius:var(--radius);padding:14px}
+.trendGrid b{display:block;font-size:22px}
+#news{max-height:510px;overflow:auto;overflow-wrap:anywhere}
+#trends,#followed{margin:20px 0}

@@ -11,7 +11,7 @@ def upstream():
     return HTTPConnection('127.0.0.1', 18776, timeout=14)
 
 
-ROUTES = {'world','turn','person','log','names','gifts','invention','chronicle'}
+ROUTES = {'snapshot','trends','world','turn','person','log','names','gifts','invention','chronicle'}
 latest = None
 world_lock = Lock()
 world_time = 0

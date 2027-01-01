@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s), main=$('#main')
 const esc = s => String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const places = {Orchards:'food',Woodlands:'wood',Quarry:'stone',Market:'market',Commons:'home',Harbor:'harbor'}
-const tabs = {world:['world','World'],live:['pulse','Live'],people:['people','Residents'],progress:['rise','Technology'],names:['book','Names'],chronicle:['clock','Chronicle'],log:['log','Decision log']}
+const tabs = {world:['world','World'],history:['clock','Archive'],live:['pulse','Live'],people:['people','Residents'],progress:['rise','Technology'],names:['book','Names'],chronicle:['clock','Chronicle'],log:['log','Decision log']}
 const actions = {craft:'Craft',survey:'Survey',found:'Found town',develop:'Expand',tend:'Produce',migrate:'Move',rename:'Rename',propose:'Propose',support:'Support',oppose:'Oppose',study:'Research',explore:'Research',apply:'Prototype',restore:'Restore',generate:'Power',smelt:'Smelt',fabricate:'Fabricate',assemble:'Assemble',launch:'Launch',harvest:'Harvest',log:'Cut timber',mine:'Mine',fish:'Fish',rest:'Rest',build:'Build',visit:'Visit',talk:'Talk',seek:'Meet',vote:'Vote',steal:'Steal',trade:'Trade',share:'Share',arrival:'Arrival'}
 Object.assign(actions,{forage:'Forage',raise:'Raise a child',call:'Ask for food',learn:'Learn',birth:'Birth'})
 // Spanish labels adapted from sentarou. Keep simulation keys and user names intact.
@@ -117,12 +117,12 @@ function regionPins(w){
    html:`${icon(known?'home':'pin',14)}${title}<span>${known?population(k).length:land.survey+'/'+land.goal}</span>`}
  })
 }
-function townPins(key,w){
+function townPins(key,w,residents=population(key)){
  const spots=key==='Orbit'?{Commons:[280,52],Market:[150,200],Harbor:[410,200]}:Layouts[w.lands?.[key]?.biome||'River'].places
  return Object.entries(places).filter(([name])=>spots[name]).map(([name,ic])=>{
   const [x,y,,ry]=spots[name]
   return {x,y:ry?y-ry-10:y,toX:x,toY:y,href:`#people/${name}/${encodeURIComponent(key)}`,title:'See residents in '+label(name),
-   html:`${icon(ic,15)}${label(name)}<span>${population(key).filter(p=>p.place===name).length}</span>`}
+   html:`${icon(ic,15)}${label(name,w)}<span>${residents.filter(p=>p.place===name).length}</span>`}
  })
 }
 let mapView
@@ -311,17 +311,18 @@ function science(){
 }
 
 
+function mapMarkup(){return `     <div id="map"><div id="viewport" tabindex="0" role="region" aria-label="Settlement map. Arrow keys move, plus and minus zoom."><canvas></canvas><div id="markers"></div></div>
+      <nav class="mapPeople" aria-label="Residents on this map"></nav><div class="mapTip" hidden></div><div class="mapHint" role="status"></div>
+      <div class="tools left">${btn('out','minus','Zoom out') }${btn('in','zoom','Zoom in')}</div>
+      <div class="tools right">${btn('layers','layers','Toggle labels and residents') }${btn('expand','expand','Expand map')}</div>
+     </div>
+`}
 function dashboard(){
  const w=state.world
  if(!$('#map')){
   main.innerHTML=`<div class="worldTop"><div id="date"></div><div id="progress"></div></div>
     <div id="mapNav"></div><div id="census"></div><div id="townJobs"></div><div id="giftNotice" aria-live="polite"></div><div class="dashboard"><div class="land">
-     <div id="map"><div id="viewport" tabindex="0" role="region" aria-label="Settlement map. Arrow keys move, plus and minus zoom."><canvas></canvas><div id="markers"></div></div>
-      <nav class="mapPeople" aria-label="Residents on this map"></nav><div class="mapTip" hidden></div><div class="mapHint" role="status"></div>
-      <div class="tools left">${btn('out','minus','Zoom out') }${btn('in','zoom','Zoom in')}</div>
-      <div class="tools right">${btn('layers','layers','Toggle labels and residents') }${btn('expand','expand','Expand map')}</div>
-     </div>
-     <section class="card metrics"></section></div>
+${mapMarkup()}     <section class="card metrics"></section></div>
      <section class="card feed"><div class="heading"><h2>${icon('pulse',21)}${tr('Live decisions')}</h2><a class="more" href="#log">${tr('View log')} ${icon('arrow',16)}</a></div><a class="preview" href="#live"><b>${tr('Watch inference')} →</b><div id="preview">Waiting for the model…</div></a><div id="feed"></div></section>
     </div><div id="eraStrip"></div><div class="dashboard lower"></div>`
  }
@@ -458,6 +459,8 @@ function profile(p){
   ${p.milestones?.length?'<h3>Milestones</h3>'+p.milestones.map(m=>'<p><a class="gold" href="'+turnLink(p.id,m.tick)+'">T'+m.tick+'</a> '+esc(m.text)+'</p>').join(''):''}
   <h3>Belief</h3><p>${esc(p.belief)}</p><h3>Motivation</h3><p>${esc(p.motivation)}</p>
   ${p.great?`<div class="greatProfile"><h3>Great person</h3>${greatTag(p)}<p>${esc(p.great.drive)}</p><a class="gold" href="${turnLink(p.id,p.great.since)}">Emerged on turn ${fmt(p.great.since)} ↗</a></div>`:''}
+  <button data-cmd="follow" data-id="${p.id}">${followLabel(p.id)}</button>
+  ${networkCard(p)}
   <h3>Relationships · ${ties.length}</h3><div class="ties">${ties.map(([id,v])=>`<div class="row">${avatar(person(id),24)}${link(id)}<b class="${v<0?'down':''}">${signed(v)}</b></div>`).join('')}</div>
   <a class="more" href="#log/person/${p.id}">All model calls ${icon('arrow',16)}</a></div>`
 }
@@ -651,6 +654,79 @@ async function turnPage(id,t,token){
  ${t?`<a class="more" href="#log/turn/${t}">All calls for turn ${t} ${icon('arrow',15)}</a>`:''}</section>
  <div class="paging">${t>(p.born||0)?`<a href="${turnLink(id,t-1)}">← Previous turn</a>`:''}${t<(p.died??state.world.tick)?`<a href="${turnLink(id,t+1)}">Next turn →</a>`:''}</div></div>`
 }
+const follows=new Set()
+const followKey='emergent-worlds.follows.v1'
+try{
+ const saved=JSON.parse(localStorage.getItem(followKey)||'[]')
+ if(Array.isArray(saved))for(const id of saved)if(Number.isInteger(id))follows.add(id)
+}catch{}
+function followLabel(id){return follows.has(id)?'★ Following':'☆ Follow'}
+function followPerson(id,button){
+ if(follows.has(id))follows.delete(id);else follows.add(id)
+ button.textContent=followLabel(id)
+ try{localStorage.setItem(followKey,JSON.stringify([...follows]))}catch{button.title='Session only'}
+}
+function networkCard(p){
+ const ties=Object.entries(p.relationships||{}).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,10)
+ if(!ties.length)return ''
+ const nodes=ties.map(([id,v],i)=>{
+  const angle=i*2*Math.PI/ties.length,x=170+119*Math.cos(angle),y=132+104*Math.sin(angle)
+  const color=v<0?'#f4a492':'#68dfbd'
+  return '<a href="#resident/'+Number(id)+'"><title>'+esc(person(id).name)+' '+signed(v)+'</title><line x1="170" y1="132" x2="'+x+'" y2="'+y+'" stroke="'+color+'" stroke-width="'+(1+Math.abs(v)/30)+'"/><circle cx="'+x+'" cy="'+y+'" r="7" fill="'+color+'"/><text x="'+x+'" y="'+(y+19)+'">'+esc(person(id).name.split(' ')[0].slice(0,12))+'</text></a>'
+ })
+ return '<svg class="tiesGraph" viewBox="0 0 340 265" aria-label="Strongest bonds. Mint positive, coral negative.">'+nodes.join('')+'<circle cx="170" cy="132" r="12" fill="#efca88"/></svg>'
+}
+function trend(rows,key,title){
+ const data=rows.filter(r=>r[key]!=null)
+ if(!data.length)return ''
+ const high=Math.max(1,...data.map(r=>r[key]))
+ const line=data.map((r,i)=>(i*260/Math.max(1,data.length-1))+','+(54-50*r[key]/high)).join(' ')
+ return '<div><small>'+esc(title)+' · peak '+fmt(Math.max(...data.map(r=>r[key])))+'</small><b>'+fmt(data.at(-1)[key])+'</b><svg viewBox="-2 0 264 60"><polyline fill="none" stroke="#62dcbb" stroke-width="2" points="'+line+'"/></svg></div>'
+}
+let playbackTimer
+async function historyPage(token,id){
+ const max=state.world.tick
+ let tick=/^\d+$/.test(id||'')?Math.min(+id,max):max,serial=0,playing=false,key='Alderfall'
+ main.innerHTML='<div class="title"><h1>World archive</h1><a class="gold" href="#world">Return to live</a></div>'+
+  '<div class="card pad timeline"><button id="play">Play</button><input id="seek" type="range" min="0" max="'+max+'" value="'+tick+'" aria-label="Recorded turn"><a class="gold" id="permalink"></a><select id="histTown" aria-label="Historical town"></select></div>'+
+  '<div class="dashboard"><div class="land">'+mapMarkup()+'</div><section class="card pad" id="news"></section></div><div id="trends"></div><div class="civicGrid" id="followed"></div>'
+ const slider=$('#seek'),play=$('#play'),town=$('#histTown')
+ function pause(){clearTimeout(playbackTimer);playing=false;play.textContent='Play'}
+ async function show(){
+  const n=++serial
+  clearTimeout(playbackTimer)
+  try{
+   const snap=await fetchData('snapshot',{tick})
+   if(n!==serial||token!==epoch)return
+   const w=snap.world, towns=w.lands?Object.keys(w.lands).filter(k=>w.lands[k].founded!=null):['Alderfall']
+   if(!towns.includes(key))key='Alderfall'
+   town.innerHTML=towns.map(k=>'<option value="'+esc(k)+'">'+label(k,w)+'</option>').join('')
+   town.value=key
+   const people=snap.people.filter(p=>(p.town||'Alderfall')===key)
+   mapView??=new MapView($('#map'),{onZoom:()=>{}})
+   mapView.update({key,world:w,people,deceased:state.deceased.filter(p=>p.died<=tick),pins:townPins(key,w,people)})
+   $('#permalink').href='#history/'+tick
+   $('#permalink').textContent='Turn '+fmt(tick)+' ↗'
+   $('#news').innerHTML='<h2>Settlement bulletin</h2><p>'+esc(when(w))+' · '+snap.people.length+' residents</p>'+snap.events.map(s=>'<p>'+esc(s)+'</p>').join('')+'<a class="gold" href="#log/turn/'+tick+'">Decision records ↗</a>'
+   $('#followed').innerHTML=civicPanel('Following · this browser',snap.people.filter(p=>follows.has(p.id)).map(p=>'<a class="gold" href="'+turnLink(p.id,tick)+'">'+esc(p.name)+'</a> · '+esc(p.effect)))
+   if(playing&&tick<max){
+    playbackTimer=setTimeout(()=>{if(token===epoch&&playing){slider.value=++tick;show()}},850)
+    return
+   }
+   pause()
+   const {rows}=await fetchData('trends',{tick})
+   if(n!==serial||token!==epoch||!rows.length)return
+   const actions={}
+   for(const r of rows)for(const [a,count] of Object.entries(r.actions))actions[a]=(actions[a]||0)+count
+   $('#trends').innerHTML='<h2>Turns '+fmt(rows[0].tick)+'–'+fmt(tick)+'</h2><div class="trendGrid">'+Object.entries({population:'Population',food:'Food',waste:'Overflow',missed:'Missed meals',power:'Power remaining',shortage:'Shortfall',generated:'Generated',treasury:'Treasury',pollution:'Pollution',failures:'Failed attempts'}).map(([k,t])=>trend(rows,k,t)).join('')+'</div><p>'+Object.entries(actions).sort((a,b)=>b[1]-a[1]).map(([a,v])=>esc(actionText(a))+' '+v).join(' · ')+'</p>'
+  }catch(e){if(token===epoch&&n===serial){pause();$('#news').textContent='This archive frame is unavailable.';console.error(e)}}
+ }
+ slider.onchange=()=>{pause();tick=+slider.value;show()}
+ town.onchange=()=>{pause();key=town.value;show()}
+ play.onclick=()=>{if(playing)pause();else{if(tick>=max){tick=0;slider.value=0}playing=true;play.textContent='Pause'}show()}
+ await show()
+}
+
 function civicPanel(title, rows){
  return '<section class="card pad"><h2>'+esc(title)+'</h2>'+(rows.length?rows.map(row=>'<p>'+row+'</p>').join(''):'<p class="muted">No entries yet.</p>')+'</section>'
 }
@@ -686,7 +762,8 @@ async function render(){
  if(!state)return
  const token=++epoch, [view,id,t]=route()
  try{
-  if(view==='society')societyPage()
+  if(view==='history')await historyPage(token,id)
+  else if(view==='society')societyPage()
   else if(view==='people')directory()
   else if(view==='live')livePage()
   else if(view==='lands')landsPage()
@@ -705,6 +782,7 @@ async function render(){
  }
 }
 function go(){
+ clearTimeout(playbackTimer)
  pageBefore=undefined
  mapView?.destroy()
  mapView=null
@@ -856,6 +934,7 @@ main.addEventListener('click',e=>{
  const button=e.target.closest('[data-cmd]')
  if(!button)return
  const cmd=button.dataset.cmd
+ if(cmd==='follow')followPerson(+button.dataset.id,button)
  if(cmd==='stage')$('#era'+button.dataset.id).scrollIntoView({block:'start'})
  if(cmd==='expand')expand()
  if(cmd==='layers')mapView?.toggle()

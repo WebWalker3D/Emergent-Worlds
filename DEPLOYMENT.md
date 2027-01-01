@@ -4,7 +4,7 @@
 
 ## Release and continuity
 
-The first deployment ran b9f699fe614deb8021019f367340a8afae78bfaa. The owner clock and follow-up changes run at **3adda20c308f4a41f5200ab74e8ff67f17c48628**. Both fast-forwards include the original dev implementation at 3bffa075447d3424f4d4311b09b432037b8604dd. The production launcher runs `simulate.py --resume-only --society`. The single existing llama.cpp b11000 server retained Qwen3-4B-Instruct-2507 Q4_K_M, 16 slots and 32,768 total context tokens. No linked countries or additional inference services were started.
+The first deployment ran b9f699fe614deb8021019f367340a8afae78bfaa. The owner clock and follow-up changes ran at **3adda20c308f4a41f5200ab74e8ff67f17c48628**. Both fast-forwards include the original dev implementation at 3bffa075447d3424f4d4311b09b432037b8604dd. The production launcher runs `simulate.py --resume-only --society`. The single existing llama.cpp b11000 server retained Qwen3-4B-Instruct-2507 Q4_K_M, 16 slots and 32,768 total context tokens. No linked countries or additional inference services were started.
 
 | Checkpoint | Settled turn | Living | Memorial |
 | --- | ---: | ---: | ---: |
@@ -46,10 +46,35 @@ For maintenance with the server launcher, create the archive's adjacent `alder.d
 
 ## Population, peer courts and ecology · 2027-01-01
 
-Production code and public assets run [5e649c1](https://github.com/WebWalker3D/Emergent-Worlds/commit/5e649c1e194e5e9a81092f76699fc5960b74a943). The private Gifts page now accepts a living population limit from 1 to 1,000. Alderfall retained both its setting of 100 and its Full clock speed. See [the owner instructions](README.md#change-the-population-limit) and [the rules](RULES.md#theft-and-peer-courts).
+Production code and public assets ran [5e649c1](https://github.com/WebWalker3D/Emergent-Worlds/commit/5e649c1e194e5e9a81092f76699fc5960b74a943). The private Gifts page now accepts a living population limit from 1 to 1,000. Alderfall retained both its setting of 100 and its Full clock speed. See [the owner instructions](README.md#change-the-population-limit) and [the rules](RULES.md#theft-and-peer-courts).
 
 The isolated backup completed T1658 on the same model. A separate 120-turn synthetic replay exercised 17,843 decisions. All 135 tests passed. The live writer drained after T1662 with 99 living residents and five memorials. The online backup passed SQLite integrity checking. After restart we compared every prior row in worlds, frames, attempts, names, ledger and gifts against the backup. No prior row changed, including 165,808 resident frames and 165,704 accepted decisions.
 
 The original database settled T1663 with the same 99 living IDs. The court and wildlife registers opened on settlement. The first new options followed on T1664. No resident received an assigned garden, animal or office. The public Society observer showed the new registers at desktop and mobile widths, with T1662 still showing its original state. The public route for population changes returned 404 for GET and 405 for POST.
 
 T1663–1665 replayed successfully. The same Qwen3-4B model made 297 accepted decisions with no retries, missed meals or blackouts. Mean elapsed time from first request to last reply was 35.45 seconds per turn compared with 35.82 seconds on T1660–1662. These short windows do not establish a speedup. T1665 included 84 hunting offers and three horse-taming offers. None was selected that turn. The trial and live runs used existing capacity.
+
+## Resident agency and history
+
+Production runs [04d97f16f3fdadc12a553fe2e8aba1a9d9d00b5e](https://github.com/WebWalker3D/Emergent-Worlds/commit/04d97f16f3fdadc12a553fe2e8aba1a9d9d00b5e) on the original database with Society, Full speed and a living limit of 100. The desktop release adds documentation and packaging. The single Qwen server and its 16 slots remained in service. No new GPU or linked world was added.
+
+| Executable | Copy trial | Production boundary | Living before → after |
+|---|---|---|---|
+|fd93208|1673 → 1674|1677 → 1678|99 → 99|
+|a20e786|1684 → 1685|1687 → 1688|99 → 99|
+|04d97f1|1700 → 1701|1703 → 1704|99 → 98|
+
+Each deployment used an isolated online copy, the existing model, a settled drain, a final SQLite online backup and preserved code and service settings. The final rehearsal retained 86 accepted choices. Five additional real samples used 933–1,420 prompt tokens. The public index initially covered 8,933 records. Full replay passed through T1704.
+
+The final boundary advanced from year 16 day 426 Night to day 427 Morning. Gwen Bauer (8) died of old age at 91, bringing the memorial count to six. All 98 surviving identities, family references and earlier ties persisted. Seven towns and 14 technologies remained. Food changed from 1,661 to 1,556 and treasury from 59 to 64. Wood and stone stayed at 1,000 each.
+
+Integrity checking passed. Comparison through T1703 found no changed rows across 1,704 world snapshots, 169,867 frames, 169,774 inference records, 169,763 ledger entries, names or gifts. There were no duplicate accepted decisions. The [public archive](https://civ.kairo.icu/live/#directory/legacy/live) and original source links worked at 390 and 1,380 pixels.
+
+| Window | Mean first request to last reply | Mean / max prompt tokens | Reply tokens/s | Compressed inference bytes per turn |
+|---|---:|---:|---:|---:|
+|1675–1677|39.06 s|1,203 / 1,439|187.10|802,136|
+|1678–1687|38.49 s|1,224 / 1,462|193.23|838,054|
+|1688–1703|40.57 s|1,303 / 1,540|187.23|900,208|
+|1704–1706|39.80 s|1,315 / 1,513|187.62|897,566|
+
+In T1704–1706, 295 replies were accepted without retries. There were 12 exact reason repeats in 196 pairs, no missed meals and no blackouts. The file grew from 2,081,476,608 bytes at backup to 2,088,345,600 at T1706, including indexing and current activity. These short windows cannot establish steady-state cost. See [the agency ledger](AGENCY.md) for scope and the isolated historical nomination rehearsal.

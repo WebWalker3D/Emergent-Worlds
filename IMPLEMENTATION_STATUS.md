@@ -1,5 +1,7 @@
 # Development status
 
+See the [agency ledger](AGENCY.md) for the current extensions, tests and limitations and the [deployment log](DEPLOYMENT.md) for production evidence. The sections below describe the underlying civic systems.
+
 ## Civic rules
 
 Opt in with --society. Active adults get rotating community and specialist choices plus
@@ -33,7 +35,7 @@ These are municipalities inside one technological world.
 Writing permits letters and resident texts. Printing distributes texts across
 towns. Manuals, teaching, school bonuses, career qualification, traditions,
 guardianship and family memories can carry knowledge between residents.
-These are short works (100 characters). The library retains 60 titles and
+The original civic texts are short works (100 characters). The library retains 60 titles and
 the calendar 16 customs. Focus is an optional shift spent selecting a field.
 
 ## Observer
@@ -78,7 +80,7 @@ Expeditions enable diplomatic messages, aid, reciprocal wood/stone barter,
 theory sharing, alliances and embargoes. New linked saves support advance barter invitations. Each side still chooses whether to send goods on the agreed shift. Unmatched offers return the next
 shift. Incoming cargo above capacity is reported lost. The countries have
 separate names, governments, populations and technology but the same underlying
-geography. There is no international relocation or shared electoral federation.
+geography. Agency v4 adds restricted voluntary relocation and federation agreements. Countries retain separate elections.
 
 ## Local knowledge
 

@@ -1,12 +1,12 @@
 # Emergent Worlds
 
-> [**Live deployment**](DEPLOYMENT.md) · [Server trial and rollback](SERVER_HANDOFF.md) · [Implemented features and limits](IMPLEMENTATION_STATUS.md) · [Roadmap](ROADMAP.md)
+> [**v1.4.0 changelog**](CHANGELOG.md) · [Resident agency](AGENCY.md) · [**Live deployment**](DEPLOYMENT.md) · [Server trial and rollback](SERVER_HANDOFF.md) · [Implemented features and limits](IMPLEMENTATION_STATUS.md) · [Roadmap](ROADMAP.md)
 >
 > Start a separate world with `python3 go.py --society --data ~/civic-world`. Civic rules persist in that save after the first settlement. The release downloads below follow the stable branch.
 
 [**Watch Alderfall live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Explore the original resident archive](https://civ.kairo.icu/residents/) · [How the AI works](https://civ.kairo.icu/how-it-works/)
 
-**Watch 100 people build a civilization, one decision at a time.** A grower can leave the orchard to finish a watermill. A neighbor can vote to share more of the harvest. A settler can choose a new name, move to another town or spend the rest of the season at home. Open any resident's page to follow what they knew, what they tried and what happened next.
+**Watch people build a civilization, one decision at a time.** A grower can leave the orchard to finish a watermill. A neighbor can vote to share more of the harvest. A settler can choose a new name, move to another town or spend the rest of the season at home. Open any resident's page to follow what they knew, what they tried and what happened next.
 
 [**Download for Windows x64**](https://github.com/WebWalker3D/Emergent-Worlds/releases/latest/download/Emergent-Worlds-Windows-x64.zip) · [**Linux x64**](https://github.com/WebWalker3D/Emergent-Worlds/releases/latest/download/Emergent-Worlds-Linux-x64.zip) · [**Mac with Apple silicon**](https://github.com/WebWalker3D/Emergent-Worlds/releases/latest/download/Emergent-Worlds-macOS-arm64.zip)
 
@@ -24,15 +24,39 @@ Follow [Otto Ha’s first three seasons](https://civ.kairo.icu/residents/5/) and
 
 **Come back later.** Closing the browser leaves the world running. Open Go again to return to it. Press **Ctrl+C** in the Go window to stop. The next launch resumes the same world, including accepted choices in an unfinished turn. The observer is read-only and available only on your computer by default.
 
+## Enable Society on desktop
+
+For an existing save, stop the old Go process, copy the entire data folder as a backup and keep the same data path. Extract the new package separately. Open a terminal in the extracted folder and run `./Go --society` on Linux or macOS, or `.\Go.exe --society` in Windows PowerShell. From source use `python3 go.py --society`. If you originally specified `--data`, pass that same folder again. A different empty folder starts a different civilization.
+
+The first launch may spend time indexing earlier public history. Civic rules activate at settlement. Existing residents can use them from the following turn, including after an ordinary relaunch. Keep the old program with its matching backup. Never run two workers on the same save or downgrade an activated database.
+
 ## Control simulation speed
 
-In the updated source build, open the private **Gifts** shortcut. Select **Full** for normal throughput, **Half** for 50%, **Quarter** for 25% or **Pause** to hold the current turn. The worker spaces new requests using measured throughput. Timing varies with model load. Active requests finish during a pause and their choices stay saved. Choose a running speed to resume. The public header shows the setting. Only the authenticated owner panel can change it.
+Open the private **Gifts** shortcut. Select **Full** for normal throughput, **Half** for 50%, **Quarter** for 25% or **Pause** to hold the current turn. The worker spaces new requests using measured throughput. Timing varies with model load. Active requests finish during a pause and their choices stay saved. Choose a running speed to resume. The public header shows the setting. Only the authenticated owner panel can change it.
 
 ## Change the population limit
 
 Open **Gifts.html → Owner controls → Living population limit**, enter a whole number from **1 to 1,000**, then select **Save limit**. The default is **100**. The latest pending change applies at the next settlement, including after a pause or restart. The World census shows the active limit. Lowering it below the current population leaves everyone alive and blocks new births until space opens.
 
 The default and absolute ceiling are `TARGET` and `MAX_POPULATION` in [survival.py](survival.py). Each save records the active value in `life.target` and owner changes in SQLite’s `population_limits` table for replay. A larger limit increases potential inference load. Each living resident needs a decision every turn. The initial founder count is separate.
+
+## Explore resident activities
+
+Residents can choose a field to explore, keep it open across shifts and return to immediate needs. Changing fields allows one more model request in the same shift. A choice may fail if someone else used the supplies first or declined an offer. Empty registers are valid outcomes.
+
+| Follow | What can happen |
+| --- | --- |
+| People and homes | Personal goals, relationships, guardianship, shared housing, possessions, wills and estates |
+| Groups and public life | Clubs, competitions, spiritual communities, campaigns, local policy, court claims and appeals |
+| Work and travel | Enterprises, loans, investment, wages, regional reserves, power, freight and passenger services |
+| Care and environment | Voluntary treatment, gardens, wildlife, pets, working animals and conservation |
+| Ideas and history | Teaching, journalism, creative works, internal communications, museums and evidence-based memorial proposals |
+
+In [Society](https://civ.kairo.icu/live/#society), open **History & museums** to inspect the public archive and published interpretations. **Name history** includes memorial dedications when residents choose them. A resident can look up public evidence from before their birth. Reading and citing it are separate choices. See the [rules](RULES.md#voluntary-records-and-memorial-names) and [implementation ledger](AGENCY.md).
+
+For a concrete source, [open the Granary contribution on turn 6](https://civ.kairo.icu/live/#turn/88/6). The [public history directory](https://civ.kairo.icu/live/#directory/legacy/live) distinguishes records from resident writing. Residents must elect to look up past events. Personal journals stay private.
+
+Local researchers can run `python lab.py evidence SAVE.sqlite3 TRACE.jsonl --start 1` for a streaming export of options, navigation, decisions, recall references, direct changes and recorded outcomes. Keep this file and experiment forks private. They can contain confidential material. An unused option does not prove a conscious rejection. A lack of an explicit failure marker does not prove success.
 
 ## Give a gift
 
@@ -55,9 +79,9 @@ Go creates a private **Gifts.html** shortcut in your data folder while it is run
 | **World** | Watch residents move around town. Follow the food supply, timber, stone, treasury, weather and public works. Zoom out to the region to see surveys, housing and migration. |
 | **Society** | Follow organizations, contracts, markets, councils, freight and publications after activation. |
 | **Archive** | Play back turns, share a historical link, follow residents and compare recent statistics. |
-| **Live** | See the actual model responses arrive as text. The counters distinguish people waiting, generating and finished. Select a resident to see the request behind a choice. |
+| **Live** | See public model responses arrive as text. Protected requests are withheld. The counters distinguish people waiting, generating and finished. Select a resident to see the request behind a choice. |
 | **Residents** | Each resident has a permanent page for health, meals, family, beliefs, motivations, relationships, tools, skills, memories and personal history. Filter for **Great people** to follow residents with an enduring drive. The memorial keeps the records of those who die. Search by a current or former name. |
-| **Decision log** | Inspect the prompt, memories recalled, available actions, raw response, validation attempts and stated reason. Compare the person's before and after snapshots, direct effects, other interactions and net changes for the turn. |
+| **Decision log** | For public calls, inspect the prompt, memories recalled, available actions, raw response, validation attempts and stated reason. Compare the person's before and after snapshots, direct effects, other interactions and net changes for the turn. |
 | **Technology** | Follow each research contribution and prototype attempt. See who supplied the last piece and what the invention changed. |
 | **Names** | Follow personal name changes and public proposals, ballots, reasons and outcomes. Earlier records keep the names used at the time. |
 | **Chronicle** | Look back over settled turns and public events. Four shifts make a day and seven days make a season. |
@@ -141,7 +165,7 @@ python3 go.py
 | `python3 go.py --test-model` | Download or reuse the model, record a real decision in a temporary world and stop. |
 | `python3 -m unittest discover` | Run the offline test suite. |
 
-For a remote world, run `ssh -N -L 17881:127.0.0.1:17881 user@your-server` on your own computer and visit `http://127.0.0.1:17881/`. Keep the observer and model bound to loopback. The observer exposes the full simulated history to anyone with access.
+For a remote world, run `ssh -N -L 17881:127.0.0.1:17881 user@your-server` on your own computer and visit `http://127.0.0.1:17881/`. Keep the observer and model bound to loopback. Anyone with observer access can browse public history. Keep saves and owner credentials private.
 
 ### Optional Ollama backend
 

@@ -1,30 +1,8 @@
 # Resident agency release ledger
 
-Baseline was bfae628 on main and dev, live executable 5e649c1. T1667, year 15 day 417, 99 living and five memorials, Full speed, limit 100. Existing code checksums matched. No affiliations or assets will be seeded. Release markers in each settled world drive replay. The tracker distinguishes planned work from deployed behavior.
+Baseline was bfae628 on main and dev, live executable 5e649c1. T1667, year 15 day 417, 99 living and five memorials, Full speed, limit 100. Existing code checksums matched. Migration assigned no affiliations or assets. Release markers in each settled world drive replay. The tracker distinguishes planned work from deployed behavior.
 
-| WP | Scope and files | Resident path and settlement | Persistence and observer | Verification and limits |
-|---|---|---|---|---|
-|01|agency.py, simulate.py|Deliberate domain exploration, pinned activities|Decision trace and frames|In progress|
-|02|agency.py|Self-directed goals and reflection|Private frame, public outcome only|In progress|
-|03|households.py|Consent and independent feelings|Frames, household register|In progress|
-|04|households.py|Ownership, transfers, estate|Household register|In progress|
-|05|households.py, unions.py|Recreation and events|Attendance and resident history|In progress|
-|06|works.py|Draft and circulate works|Catalog and dated revisions|In progress|
-|07|unions.py|Found and leave congregations|Public declarations only|In progress|
-|08|unions.py, council.py|Motions, political groups|Town register|In progress|
-|09|justice.py, council.py|Existing theft and courts|Cases and votes|Baseline live, extension pending|
-|10|works.py|Journalism and sources|Published articles|In progress|
-|11|survival.py|Health and nutrition|Personal frames|Baseline live, extension pending|
-|12|ecology.py|Gardening and domestication|Wildlife and personal frames|Baseline live, extension pending|
-|13|works.py|Learning and research|Personal expertise and texts|In progress|
-|14|unions.py, commerce.py|Capital and partnerships|Institution balances|In progress|
-|15|works.py|Technology-dependent communication|Channels and mail|In progress|
-|16|worlds.py, diplomacy.py|Optional linked archives|Dispatch barrier|Standalone linkage pending|
-|17|works.py|Resident historical accounts|Dated records|In progress|
-|18|districts.py|Freight|Town movements|Baseline live, passenger service pending|
-|19|observer.py, web/app.js|History and cross-links|Public projections|In progress|
-|20|lab.py, diagnostics.py|Research, replay, forks|Offline exports|Extension pending|
-|21|DEPLOYMENT.md|Backup, trial, drain, resume|Original database only|New release pending|
+The following tables are cumulative. The latest section supersedes earlier pending items. All packages have deployed code. Linked-world features are dormant in Alderfall. Individual capabilities remain limited as noted below.
 
 ## First release · fd93208
 
@@ -32,7 +10,7 @@ Packages 01, 02, 19 and 21 are partially live. The executable was staged with ch
 
 Each open_DOMAIN request is archived as browsed. The next request within the shift carries a bound page, optionally with a contact ID supplied in speech. Navigation is capped at one extra inference per actor per turn. The pinned domain changes only on a new selection. Closing a goal records self-assessment, never an objective achievement. Private notes and interpretations are stored in resident frames and protected calls are omitted from public streams and raw traces. Local research archives remain sensitive.
 
-## Second release candidate · a20e786
+## Second release · a20e786
 
 The marker advances directly to version 3. No backfill. All new menus are staged after settlement. The active objects below are frame state or world.agency state. Publication lookup uses a new additive SQLite index copied by lab.fork. Public records are rendered by web/app.js under Society. Older snapshots keep their original rules.
 
@@ -51,3 +29,25 @@ The marker advances directly to version 3. No backfill. All new menus are staged
 |19|Fifteen linked views, snapshots and publication history via observer.py and web/app.js.|Browser test on isolated synthetic archive at 390/1,380 px including literal HTML in published text.|
 |20|diagnostics.py counts menus and nonselection, tracks explicit blocked results, lab.py exports social and environmental aggregates.|test_records and replay. Unselected is not necessarily consciously rejected. Older actions do not all have explicit blocked codes.|
 |21|185 unit tests, 15,000 synthetic decisions across 357 distinct actions replayed.|Production trial and cutover evidence follows.|
+
+The T1684 copy retained 85 accepted choices through T1685. Five additional model samples used 899–1,437 input tokens and all validated. Production advanced T1687 → T1688 with 99 living and five deceased. Prior rows matched the backup, including 168,283 resident frames and 168,186 attempts. Browser checks covered the 15 public views.
+
+## Third release · 04d97f1 · active since T1704
+
+Version 4 adds public_records and public_record_state through history_index.py. Only the derived index is built retrospectively. All new actions and changes to existing mechanics apply prospectively. Older menus replay under their saved version. See [deployment evidence](DEPLOYMENT.md#resident-agency-and-history).
+
+| WP | Further implementation and settlement | Persistent evidence, tests and remaining scope |
+|---|---|---|
+|01–02|agency.py binds resident-selected menus and supplies relevant personal entries. inquiry.py uses a private research desk.|test_agency, test_inquiry. One navigation request per shift. Search results are bounded and require a choice.|
+|03–05|households.py adds kin reunions, voluntary unsheltered living, personal storage, disputed estates, vacations and team cups.|test_households, Events and Homes. Existing shared accommodation survives. Games use common competition rules.|
+|06–07,10,13,15,17|works.py accepts citations and curated collections. inquiry.py supports paging, retention, discussion and challenges. naming.py validates a deceased subject, actual structure and optional retained citation.|Publications, History & museums and Names. test_works, test_honors, test_inquiry, test_history_index. Selective public evidence, text-based works and limited specialist methods. No retroactive beliefs or unrestricted history access.|
+|08–09,11–12,18|Version 3 municipal, justice, care, ecological and transit mechanics continue. Historical queries include dated policies, disruptions, testimony and projects.|Tests listed above. No universal political constitution, general criminal code authoring, detailed clinical progression or model of every animal.|
+|14|unions.py adds financed purchases, collateral, foreclosure, debtor relief, market quotes for backed notes and negotiated wage floors.|Finance and Homes. test_unions checks competition for deeds, repayment, reserves and consent. Limited debt relief and backed notes.|
+|16|worlds.py links existing archives. migration.py checks visas, unresolved obligations and destination capacity, preserves origin identity and settles receipts.|test_migration, test_worlds. One first departure by an eligible adult. Destination IDs are local. Origin records stay in the original archive. No live foreign partner.|
+|19|web/app.js links the public record index to original turns and renders new registers. observer.py serves dated projections.|Mobile and desktop browser checks. Favorites follow residents. Other entity types lack equivalent follow controls.|
+|20|lab.py evidence exports local JSONL traces. diagnostics.py tracks offer counts and explicit failures.|test_records, test_lab. Confidential local data. Metrics describe associations, not causal proof.|
+|21|222 tests passed. Stress replay covered 16,000 synthetic decisions over 160 turns with 377 distinct actions. Full production replay verified T1–1704.|No real 1,000-person inference benchmark. The local synthetic preparation and rest settlement took about 1.69 s and 1.34 s respectively, excluding model time.|
+
+### Research rehearsal
+
+Run `python3 test_inquiry.py --copy PATH` against a private copy. On the T1701 branch, scripted choices in the normal menus led resident 101 (born T817) to founder 88 (died T712), then to [the founder's work on the Granary at T6](https://civ.kairo.icu/live/#turn/88/6). The resident retained R600011 and cited it in a proposal at T1706. Replay matched. No vote or renaming was simulated in this rehearsal. A separate Qwen sample selected crisis research from an opened history menu. Neither test establishes autonomous adoption on the live run.

@@ -33,6 +33,114 @@ ELECTRIC = {'telegraph', 'telephone', 'radio', 'television', 'website', 'network
 DELAYS = {'post-office': 4, 'telegraph': 2, 'telephone': 1}
 MAX_ACTIVE = 96
 MAX_TEXT = 460
+MAX_SOURCES = 8
+
+
+def _history(w):
+    return w['agency'].get('version',0)>=4
+
+
+def _types(w,domain,venue):
+    kinds = (VENUES if venue else KINDS)[domain]
+    if _history(w) and domain=='legacy':
+        kinds += (' archive historical-society' if venue else
+                  ' history local-history family-history interpretation counterhistory')
+    return kinds.split()
+
+
+def _references(records):
+    return ' '.join(f"R{r['id']}" for r in records)
+
+
+def _source(records,value):
+    return next((r for r in records if 'R'+str(r['id'])==value.upper()),None)
+
+
+def _source_actions(add,w,p,b,v,managing):
+    # Menus can expose available identifiers. The record text reaches a
+    # visitor only after they explicitly select it and pay the posted fee.
+    known = p.get('_sources',[])
+    if v and not managing and v.get('sources') and len(known)<MAX_SOURCES:
+        available = [r for r in v['sources'] if not _source(known,'R'+str(r['id']))]
+        fee = v.get('fee',0)
+        if available and p['coins']>=fee:
+            add('consult',f"Learn venue record for {fee} coins. speech "+_references(available),
+                _target(v)+'/'+str(fee))
+    if v and (managing or p['id']==v.get('editor')) and (known or v.get('sources')):
+        add('collect','Curate. speech '+_references(known)+' or remove -Rnumber',_target(v))
+    if not b or managing:
+        return
+    if not b.get('published'):
+        if known or b.get('sources'):
+            add('cite','Cite. speech '+_references(known)+' or remove -Rnumber',_target(b))
+        if b['domain']=='legacy' and b['owner']==p['id']:
+            people = [r for r in b.get('sources',[]) if r.get('pid')]
+            if people:
+                add('subject','Name subject by cited record in speech '+_references(people),_target(b))
+    elif _receipt(p,b):
+        if b['domain']=='legacy' and b['author']!=p['id'] and not _full(w,'legacy'):
+            add('reply','Draft a competing historical interpretation, title in speech',_target(b))
+        if len(known)<MAX_SOURCES and b.get('sources'):
+            unseen = [r for r in b['sources'] if not _source(known,'R'+str(r['id']))]
+            if unseen:
+                add('trace','Read cited record, speech '+_references(unseen),_target(b))
+
+
+def _source_act(w,by_id,p,b,verb,text,args):
+    pid = p['id']
+    known = p.get('_sources',[])
+    sources = b.get('sources',[])
+    if verb in ('collect','cite'):
+        if (pid not in (b['owner'],b.get('editor')) or
+                (verb=='collect')!=bool(b.get('venue')) or
+                verb=='cite' and b.get('published')):
+            return 'Blocked: no editorial permission.'
+        if text.startswith('-'):
+            selected = _source(sources,text[1:])
+            if selected is None:
+                return 'Blocked: unknown reference.'
+            sources.remove(selected)
+            if b.get('subject_record')==selected['id']:
+                b.pop('subject_record')
+                b.pop('subject_pid',None)
+            detail = f"Removed R{selected['id']}."
+        else:
+            selected = _source(known,text)
+            if not selected or _source(sources,text) or len(sources)>=MAX_SOURCES:
+                return 'Blocked: select an unused saved record. Eight references maximum.'
+            b.setdefault('sources',[]).append(dict(selected))
+            detail = f"Attached R{selected['id']} from T{selected['tick']}."
+        _write(w,p,b,detail,verb)
+        return detail
+    if verb=='subject':
+        selected = _source(sources,text)
+        if not selected or not selected.get('pid') or pid!=b['owner'] or b.get('published'):
+            return 'Blocked: choose a cited record naming a person.'
+        b.update(subject_record=selected['id'],subject_pid=selected['pid'])
+        detail = f"Chose #{selected['pid']} as subject from R{selected['id']}."
+        _write(w,p,b,detail,verb)
+        return detail
+    if verb=='reply':
+        if not text or not _receipt(p,b) or _full(w,'legacy'):
+            return 'Blocked: requires a title, read work and free shelf space.'
+        reply = _new(w,p,'legacy','interpretation',text[:48],ref=b['id'])
+        return f"Started {reply['id']} in response to {b['id']}."
+    if verb=='trace' and not _receipt(p,b):
+        return 'Blocked: read this edition before tracing citations.'
+    record = _source(sources,text)
+    if not record or _source(known,text) or len(known)>=MAX_SOURCES:
+        return 'Blocked: choose a new record with a free reference slot.'
+    fee = b.get('fee',0) if verb=='consult' else 0
+    if verb=='consult' and (fee!=int(args[1]) or p['coins']<fee or fee and b['owner'] not in by_id):
+        return 'Blocked: terms or funds changed.'
+    if fee:
+        p['coins'] -= fee
+        by_id[b['owner']]['coins'] += fee
+    p.setdefault('_sources',[]).append(dict(record))
+    detail = f"Consulted R{record['id']} at {b['id']} for {fee} coin(s)."
+    _record(w,p,b,verb,detail)
+    return detail
+
 
 
 def _allowed(w, kind):
@@ -81,6 +189,11 @@ def _record(w, p, b, kind, text, **extra):
     entry = dict(id=b['id'], author=p['id'], kind=kind, text=text, tick=w['tick']+1,
                  domain=b['domain'], town=p['town'], title=b['title'], revision=b['revision'],
                  published=bool(b.get('published')), **extra)
+    if _history(w):
+        entry['sources'] = list(b.get('sources',[]))
+        for k in ('subject_pid','subject_record'):
+            if k in b:
+                entry[k] = b[k]
     if b.get('opens'):
         entry['opens']=b['opens']
     if b.get('ref'):
@@ -98,6 +211,8 @@ def _new(w, p, domain, kind, title, **extra):
     book = catalog[key] = dict(id=key, author=p['id'], owner=p['id'], town=p['town'],
                                kind=kind, domain=domain, title=title, tick=w['tick']+1,
                                revision=0, text='', **extra)
+    if _history(w):
+        book['sources'] = []
     _select(p, book)
     _record(w, p, book, kind, book['text'] or title)
     return book
@@ -139,6 +254,10 @@ def context(w, p, domain):
             continue
         state = 'published' if book.get('published') else 'workshop'
         notes.append(f"{book['id']} {state} {book['kind']} {book['title']!r} by #{book['author']}")
+        if _history(w) and book.get('sources'):
+            notes.append('References '+_references(book['sources']))
+        if _history(w) and book.get('ref'):
+            notes.append('Response to '+book['ref'])
         if 'score' in book:
             notes.append(f"Reader credibility {book['score']:+d}")
         if book.get('review'):
@@ -170,14 +289,17 @@ def options(w, people, p, domain):
         nxt = _next(venues, v)
         add('visit', 'Inspect '+nxt['title'], nxt['id'])
     if not _full(w, domain):
-        kinds = ' '.join(k for k in KINDS[domain].split() if _allowed(w, k))
+        kinds = ' '.join(k for k in _types(w,domain,False) if _allowed(w, k))
         add('start', 'Start workshop. speech "kind: title" from '+kinds, domain)
         if adult and p['coins'] and not any(r['owner']==pid for r in venues):
-            types = ' '.join(k for k in VENUES[domain].split() if _allowed(w, k))
+            types = ' '.join(k for k in _types(w,domain,True) if _allowed(w, k))
             add('found', 'Open for 1 coin. speech "kind: name" from '+types, domain)
     managing = p.get('managing') == domain and v and v['owner']==pid
     if v and v['owner']==pid and not managing:
-        add('manage','Inspect and manage venue finances and editorial access',_target(v))
+        add('manage','Manage fees, editors and curated records' if _history(w)
+            else 'Inspect and manage venue finances and editorial access',_target(v))
+    if _history(w):
+        _source_actions(add,w,p,b,v,managing)
     if managing:
         add('return','Return to creative work',_target(v))
         add('charter', 'Set venue rules or editorial position in speech', _target(v))
@@ -199,7 +321,7 @@ def options(w, people, p, domain):
                     add('publish', 'Publish independently', key)
                     if v and pid in (v['owner'], v.get('editor')):
                         add('issue', 'Publish via '+v['title'], key+'/'+_target(v))
-            if owner and q:
+            if owner and q and (not _history(w) or not b.get('editor')):
                 add('collaborate', f"Allow #{contact} to contribute", key+'/'+str(contact))
             if owner and b.get('editor'):
                 add('end_collaboration', 'Revoke editing permission', key)
@@ -242,6 +364,17 @@ def options(w, people, p, domain):
     if domain=='communications' and q and v and v['kind'] in DELAYS and p['coins']>=v.get('fee',0):
         add('send', f"Send public text to #{contact} via {v['kind']}, {DELAYS[v['kind']]} shifts, {v.get('fee',0)} coins",
             _target(v)+'/'+str(contact))
+    # A teacher can also be an editor, a curator and an author. Consolidate
+    # same-cost experiments before exceeding the page limit, retaining every
+    # eligible method in the binding.
+    if _history(w) and len(out)>16:
+        for prefix in ('experiment','practice'):
+            actions = [k for k in out if k.startswith('w_'+prefix+'_')]
+            if len(actions)>1:
+                methods = ' '.join(out.pop(k)[1] for k in actions)
+                cost = '1 timber, 8 energy' if prefix=='experiment' else '8 energy'
+                add(prefix,f"{cost}. Choose in speech: "+methods,methods)
+                break
     return out
 
 
@@ -326,7 +459,7 @@ def act(w, by_id, p, action, target, decision, messages, events, links):
         venue = verb=='found'
         kind, _, title = text.partition(':')
         kind, title = kind.strip().lower(), title.strip()[:48]
-        if kind not in (VENUES if venue else KINDS)[domain].split() or not title:
+        if kind not in _types(w,domain,venue) or not title:
             return 'Blocked: use an offered kind, colon and title.'
         if _full(w,domain) or not _allowed(w,kind):
             return 'Blocked: room, power or technology unavailable.'
@@ -343,6 +476,10 @@ def act(w, by_id, p, action, target, decision, messages, events, links):
         if venue:
             events.append(f"{p['name']} opened {kind} {title} in {p['town']}.")
         return f"Created {kind} {title} ({b['id']})."
+    if _history(w) and verb in ('experiment','practice'):
+        if text not in target.split():
+            return 'Blocked: select an offered method.'
+        return _method(w,p,action+'_'+text,text)
     if verb.startswith(('experiment_', 'practice_')):
         return _method(w,p,action,target)
     if verb in ('interview','private_tip'):
@@ -366,6 +503,8 @@ def act(w, by_id, p, action, target, decision, messages, events, links):
         return 'Answered '+key+': '+text
     if b['revision']!=int(args[0]):
         return 'Blocked: terms changed. Inspect again.'
+    if _history(w) and verb in ('collect','cite','consult','trace','reply','subject'):
+        return _source_act(w,by_id,p,b,verb,text,args)
     owner = b['owner']==pid
     if verb in ('charter','fee','sell','invite','remove','end_collaboration','collaborate',
                 'publish','issue','perform','give','preserve','destroy') and not owner:
@@ -523,8 +662,11 @@ def finish(w, people, messages, events):
             detail = f"Received via {letter['via']} from #{letter['sender']} (claim): {letter['text']}"
             messages[recipient['id']].append(detail)
             civic.note(recipient,tick,detail)
-        w['agency']['entries'].append(dict(id=letter['via'],author=letter['sender'],kind='delivery',
-            text=detail,tick=tick,domain='communications',recipient=letter['recipient'],published=True))
+        entry = dict(id=letter['via'],author=letter['sender'],kind='delivery',
+                     text=detail,tick=tick,domain='communications',recipient=letter['recipient'],published=True)
+        if _history(w):
+            entry['sources'] = list(store['catalog'].get(letter['via'],{}).get('sources',[]))
+        w['agency']['entries'].append(entry)
     for key,b in list(store['catalog'].items()):
         if b.get('editor') not in alive:
             b.pop('editor',None)
@@ -549,5 +691,10 @@ def finish(w, people, messages, events):
             else:
                 b.update(owner=None,price=0)
                 detail = f"{key} became a public reading copy."
-        w['agency']['entries'].append(dict(id=key,author=deceased['id'],kind='estate',
-            text=detail,tick=tick,domain=b['domain'],published=bool(b.get('published'))))
+        entry = dict(id=key,author=deceased['id'],kind='estate',text=detail,tick=tick,
+                     domain=b['domain'],published=bool(b.get('published')))
+        if _history(w):
+            entry['sources'] = list(b.get('sources',[]))
+            if b.get('opens'):
+                entry['opens'] = b['opens']
+        w['agency']['entries'].append(entry)

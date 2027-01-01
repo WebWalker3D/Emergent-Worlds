@@ -6,6 +6,7 @@ import random
 import sqlite3
 
 import archive
+import agency
 import lab
 import society
 import verify
@@ -22,7 +23,9 @@ def run(turns, seed):
         decisions, calls, audit = {}, {}, {}
         for person in people:
             pid = person['id']
-            available = society.options(world, people, person)
+            rng=random.Random(seed ^ (pid + shift*10007))
+            page=rng.choice(agency.domains(world,person) or [None]) if "agency" in world else None
+            available = society.options(world, people, agency.view(person,page))
             action = random.Random((1000 * shift + pid) ^ seed).choice(sorted(available))
             # Keep the scenario running long enough to reach later technologies.
             if person['food'] < 2 and world['food'] < 200:
@@ -32,6 +35,8 @@ def run(turns, seed):
                 action = 'rest'
             counts[action] += 1
             decision = dict(action=action, speech='2', reason='testing')
+            if page:
+                decision['page']=page
             decisions[pid] = decision
             response = dict(choices=[dict(message=dict(content=json.dumps(decision)))])
             attempt = db.execute(
@@ -42,7 +47,7 @@ def run(turns, seed):
             calls[pid] = (attempt, decision)
         effects, events, links = society.resolve(
             world, people, decisions, audit, enable=True, registry=True, expansion=True,
-            survival=not shift, employment=True, community=True, justice=True)
+            survival=not shift, employment=True, community=True, justice=True, version=agency.VERSION)
         archive.save(db, world, people, calls, effects, events, links, audit)
         db.commit()
         if any(min(p['food'], p['coins'], p['energy']) < 0 for p in people):

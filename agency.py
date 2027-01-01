@@ -4,14 +4,16 @@ import re
 import civic
 import ecology
 
-VERSION = 1
-MODULES = {}
+import households, unions, works, wellbeing
+
+VERSION = 2
+MODULES = {2:(households,unions,works,wellbeing)}
 LEGACY = {'commerce':civic.commerce,'community':civic.associations,'government':civic.council,
           'infrastructure':civic.districts,'international':civic.diplomacy,'culture':civic.culture}
 GOALS = ('goal','ambition','aspiration','project')
 TRAITS = ('value','preference','dislike','hobby','boundary','concern','conviction','regret',
           'success','legacy','retirement','spirituality')
-PRIVATE = {'goals','identity','journal','relationships','news'}
+PRIVATE = {'goals','identity','journal','relationships','news','law','underground','arts','legacy','communications','education'}
 ESSENTIAL = set('rest harvest fish forage call share trade accept refuse aye nay defend uphold dismiss complain pardon compensate ratify meet_trade withdraw'.split())
 
 

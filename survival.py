@@ -271,7 +271,8 @@ def finish(w, people, babies, messages, events, links, missed):
     living.update({p["id"]:p for p in babies})
     for p in dead:
         pid = p["id"]
-        heir = next((living[i] for i in p["children"] if i in living), None)
+        from households import heir_id
+        heir = living.get(heir_id(p,living))
         coins, food = p["coins"], p["food"]
         p.update(coins=0, food=0)
         if heir:

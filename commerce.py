@@ -202,7 +202,8 @@ def finish(w, people, messages, events):
         if not p.get('died'):
             continue
         pid = str(p['id'])
-        heir = next((living[i] for i in p['children'] if i in living),None)
+        from households import heir_id
+        heir = living.get(heir_id(p,living))
         funds = p.pop('savings',0)
         shop = c['shops'].pop(pid,None)
         if shop:

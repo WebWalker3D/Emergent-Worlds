@@ -634,6 +634,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             links.append({"actor": pid, "target": target, "detail": result})
         if social:
             civic.record(w, p, action, before, result, messages)
+            if w.get("agency",{}).get("version",0)>=2 and not result.startswith(("Blocked:", "No ", "Supplies,")):
+                agency.wellbeing.exposure(w,p,action,messages)
         if denial and action != "tend":
             result = f"{denial} Fallback {action}: {result}"
         if p.get("town") == "Orbit" and p["place"] not in ("Commons","Market","Harbor"):

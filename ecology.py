@@ -70,7 +70,7 @@ def options(w,p,full=False):
             out['feed_animal'] = ('Feed '+a['species']+' 1 personal food for 12 shifts',None)
         if a['species']=='dog':
             out['play'] = ('Play with pet dog, +35 energy',None)
-        elif can_haul(w,p):
+        elif a['species']=='horse' and can_haul(w,p):
             out['haul'] = ('Horse haul 6 woodland timber to public stores for 5 energy',None)
     elif p['food']:
         if stock['dog']:

@@ -68,12 +68,17 @@ def advance(dbs,models,pool,turns,offsets=None,backends=None):
         ticks = _barrier(dbs,offsets)
         start = min(ticks.values())
         snapshots = {n:state(db,offsets[n]+start) for n,db in dbs.items()}
-        if any(not archive.residents(db,offsets[n]+start) for n,db in dbs.items()):
+        inbox = _route(snapshots) if start>=0 else {n:[] for n in dbs}
+        empty = {n for n,db in dbs.items() if not archive.residents(db,offsets[n]+start)}
+        returns = {n for n,items in inbox.items() if any(d['kind']=='m_return' for d in items)}
+        terminal = empty-returns
+        if terminal and not any(ticks[n]==start for n in returns):
             print('Stopped at extinction boundary',start)
             return
-        inbox = _route(snapshots) if start>=0 else {n:[] for n in dbs}
         for name,db in dbs.items():
-            if ticks[name]>start:
+            # An actual passenger in transit must be able to return to the
+            # original archive even if its last remaining resident died.
+            if ticks[name]>start or terminal and name not in returns:
                 continue
             archive.MODEL,simulate.RESIDENT_LANGUAGE = models[name]
             if backends:

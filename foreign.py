@@ -4,6 +4,7 @@ Country and resident IDs always travel together. Signals route from settled
 snapshots, with both parties' receipts created by a single pure matching rule.
 """
 import civic
+import migration
 
 DOMAINS = ('diplomacy',)
 PACT = {'mission': 'open diplomatic missions and storefront trade',
@@ -53,7 +54,7 @@ def context(w,p,domain):
             text += f"{peer} #{item['actor']}: {item['text']!r} "
     if r.get('translation'):
         text += 'Unverified translation '+repr(r['translation']['text'])
-    return text[:250]
+    return (migration.context(w,p)+text)[:250]
 
 
 def options(w,people,p,domain):
@@ -78,7 +79,9 @@ def options(w,people,p,domain):
     g = w['community']['councils'].get(p['town'],{})
     level = LEVELS.index(r.get('status','independent'))
     blocked = peer in f['blocked'] or disputed(f,peer)
-    if g.get('steward')==pid:
+    steward = g.get('steward')==pid and p.get('citizenship',f['name'])==f['name']
+    migration.options(w,people,p,peer,steward,blocked,out)
+    if steward:
         if r.get('offer') and (not blocked or r['offer']['item'] in ('peace','tribunal')):
             kind = r['offer']['item']
             add('accept','Ratify: '+PACT[kind],kind)
@@ -130,6 +133,8 @@ def options(w,people,p,domain):
 
 def act(w,by_id,p,action,target,decision,messages,events,links):
     f = w['foreign']
+    if action in migration.ACTIONS:
+        return migration.act(w,by_id,p,action,target)
     peer,_,item = target.partition(':')
     pid = p['id']
     tick = w['tick']+1

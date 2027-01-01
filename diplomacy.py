@@ -2,6 +2,7 @@
 import civic
 import progress
 import foreign
+import migration
 
 ACTIONS = {'quote_trade','meet_trade','expedition','dispatch_aid','envoy','exchange','share_theory','alliance','embargo'}
 
@@ -109,6 +110,9 @@ def route(states):
             closed = name in there['blocked'] or dest in here['blocked']
             if foreign.active(states[name]) and foreign.active(states[dest]):
                 closed = closed or foreign.disputed(here,dest) or foreign.disputed(there,name)
+            if kind.startswith('m_') and migration.active(states[name]):
+                migration.route(states,d,result,closed)
+                continue
             if kind.startswith('f_') and foreign.active(states[name]):
                 foreign.route(states,d,result,closed)
                 continue

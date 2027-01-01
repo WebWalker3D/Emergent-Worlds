@@ -6,8 +6,9 @@ Only the active window is kept in each new frame. Prior frames remain intact.
 import random
 
 import commerce
+import districts
 
-MODULES = (commerce,)
+MODULES = (commerce, districts)
 ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund',
            'request', 'accept', 'refuse'}
 

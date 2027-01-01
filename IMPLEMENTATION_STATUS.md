@@ -13,3 +13,10 @@ The archive preserves previous frames while current notices and milestones are b
 Town order books reserve rations or coins. Buyers and sellers choose listings.
 Residents can open and inherit a bakery, post wages, work shifts, save,
 lend, repay or declare insolvency. No automatic purchase or compelled repayment.
+
+## Districts
+
+Residents reserve supplies, dispatch freight, build roads and stations, repair
+buildings, replant forests and charge backup substations. Local rations precede
+the common pantry. Regional freight is a parallel reserve system, not a replacement
+for all shared industrial inputs. Trains move cargo between equipped towns.

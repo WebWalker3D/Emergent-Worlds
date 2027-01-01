@@ -275,12 +275,16 @@ def after_shift(w, order, counts, hungry, messages, events):
         events.append(f"Blackout. Missing {c['shortage']} of {demand} power required this shift.")
     crowding=w['phase']=='Night' and stage>=2 and 'sanitation' not in known
     loss=2*int(crowding)+2*int(c['pollution']>=35)+3*int(c['shortage']>0)
+    protected = set()
+    if 'community' in w:
+        import districts
+        protected = districts.before_grid(w,order)
     if loss:
         labels=', '.join(label for label,flag in [('crowding',crowding),('smog',c['pollution']>=35),
                                                   ('blackouts',c['shortage'])] if flag)
         events.append(f"Residents lost up to {loss} energy from {labels}.")
         for p in order:
-            actual=min(loss,p['energy'])
+            actual=min(loss - 3*int(p.get('town') in protected),p['energy'])
             p['energy']-=actual
             messages[p['id']].append(f"Lost {actual} energy to {labels}.")
     if stage<6 and sum(CATALOG[k]['era']==stage for k in known)>=stage_needs(c):

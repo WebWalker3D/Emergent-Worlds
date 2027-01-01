@@ -382,6 +382,10 @@ def _labor(w, p, action, target, events):
         gain = min(w["stocks"][place], base + bonus + 2 * specialist + tool - life.impairment(p))
         if item != "food":
             gain = min(gain, 1000 - w[item])
+        if action == "log" and "community" in w:
+            local = w["community"]["towns"][p["town"]]
+            gain = min(gain,local["forest"])
+            local["forest"] -= gain
         if gain == 0:
             if "employment" in w:
                 cause = "Source depleted" if not w["stocks"][place] else "Storage full"
@@ -640,6 +644,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             p["food"] -= 1
             source = "personal"
             messages[p["id"]].append("Ate 1 ration.")
+        elif social and w['community']['towns'].get(p['town'],{}).get('stock',{}).get('food'):
+            w['community']['towns'][p['town']]['stock']['food'] -= 1
+            source = "town"
+            messages[p["id"]].append("Ate from town reserves.")
         elif w["food"] > 0:
             helped += 1
             source = "pantry"

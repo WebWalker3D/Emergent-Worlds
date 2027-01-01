@@ -97,3 +97,26 @@ class MarketTests(unittest.TestCase):
         self.assertEqual(self.c['shops']['1']['shifts'],1)
         self.assertEqual(self.by_id[2]['coins'],7)
         self.assertEqual(self.by_id[3]['coins'],5)
+
+
+class TransitTests(unittest.TestCase):
+    def test_cargo(self):
+        import districts
+        w, people = world()
+        c = w['community']
+        w['lands']['Pinewatch']['founded'] = 1
+        districts.sync(w)
+        a,b = c['towns']['Alderfall'], c['towns']['Pinewatch']
+        a['stock']['wood'] = 50
+        self.assertEqual(districts.network(w,a,b), ('porter',4,4))
+        for town in (a,b):
+            town['buildings']['Station'] = dict(condition=90,built=0,builder=1)
+        w['civ']['known']['rail'] = {}
+        districts.act(w,{},people[0],'dispatch','Pinewatch:wood','',{},[],[])
+        self.assertEqual(a['stock']['wood'],20)
+        self.assertEqual(b['stock']['wood'],0)
+        w['tick'] += 2
+        districts.finish(w,people,{},[])
+        districts.finish(w,people,{},[])
+        self.assertEqual(b['stock']['wood'],30)
+        self.assertFalse(c['freight'])

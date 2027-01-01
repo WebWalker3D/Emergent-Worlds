@@ -157,7 +157,7 @@ class CultureTests(unittest.TestCase):
         culture.act(w,roster,people[0],'publish','manual','Use the mill',messages,[],[])
         culture.act(w,roster,people[1],'read_work','1','',messages,[],[])
         self.assertEqual(people[1]['expertise'][1],1)
-        self.assertIn('Use the mill',civic.context(w,people[1]))
+        self.assertIn('Use the mill',simulate.knowledge.recall(people[1],w))
         for _ in range(3):
             culture.act(w,roster,people[1],'apprentice',1,'',messages,[],[])
         self.assertEqual(people[1]['lessons'],3)
@@ -170,3 +170,32 @@ class CultureTests(unittest.TestCase):
         opts = society.options(w,people,p)
         self.assertIn('accept_guardian',opts)
         self.assertNotIn('lend',opts)
+
+
+class InformationTests(unittest.TestCase):
+    def test_information(self):
+        import knowledge
+        w,p = world()
+        w['information'] = 'local'
+        w['lands']['Pinewatch']['founded'] = 1
+        civic.districts.sync(w)
+        civic.council.sync(w)
+        knowledge.observe(w,p)
+        self.assertNotIn('Pinewatch',p[0]['reports'])
+        p[0]['town'] = 'Pinewatch'
+        knowledge.observe(w,p)
+        p[0]['town'] = 'Alderfall'
+        w['community']['towns']['Pinewatch']['stock']['food'] = 75
+        self.assertEqual(p[0]['reports']['Pinewatch']['food'],0)
+        prompt = simulate.prepare(w,p,p[0],[],0)['body']['prompt']
+        self.assertIn('Pinewatch via visit',prompt)
+        self.assertNotIn('Public food',prompt)
+        self.assertIn('requested text or prices',prompt)
+
+    def test_salience(self):
+        import knowledge
+        w,p = world()
+        w['civ']['shortage'] = 5
+        civic.note(p[0],0,'Generate power')
+        civic.note(p[0],1,'Saw clouds')
+        self.assertIn('Generate',knowledge.recall(p[0],w))

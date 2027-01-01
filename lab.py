@@ -86,7 +86,7 @@ def export(path, output, start=0):
 
 def scenario(definition, seed):
     """Declarative mods. No executable user code."""
-    if set(definition)-{'food','stone','wood','treasury','population','randomize_traits','growth'}:
+    if set(definition)-{'food','stone','wood','treasury','population','randomize_traits','growth','information'}:
         raise ValueError('Unknown scenario parameter')
     w, people = society.genesis(great_people=True,ruleset=2)
     for key,limit in dict(food=w['pantry_capacity'],wood=1000,stone=1000,treasury=100000).items():
@@ -106,6 +106,10 @@ def scenario(definition, seed):
         random.Random(seed).shuffle(traits)
         for p,trait in zip(people,traits):
             p['trait'] = trait
+    if definition.get('information','global') not in ('global','local'):
+        raise ValueError('Choose global or local information')
+    if definition.get('information')=='local':
+        w['information'] = 'local'
     if definition.get('growth'):
         w['growth'] = True
     return w, people

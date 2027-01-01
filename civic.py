@@ -72,9 +72,6 @@ def context(w, p):
     group = c['groups'].get(p.get('guild'))
     if group:
         parts.append(f"Your group {group['name']}: {group['task']}, funds {group['coins']}.")
-    if p.get('milestones'):
-        memory = choose(p['milestones'], w, p)
-        parts.append(f"Milestone T{memory['tick']}: {memory['text'][:90]}")
     posts = [r for r in c['board'] if r['town'] == p['town'] or 'press' in w['civ']['known']]
     if posts:
         post = choose(posts, w, p)
@@ -115,7 +112,8 @@ def options(w, people, p, base):
         eligible = [i for i in group['members'] if i != pid and str(i) not in c['agreements']]
         if eligible and group['coins']:
             target = choose(eligible, w, p)
-            out['request'] = (f"Offer member #{target} 1 group coin for {task}", target)
+            score = next(q for q in people if q['id']==target).get('reputation',{}).get('reliability',0)
+            out['request'] = (f"Offer #{target} (reliability {score}) 1 group coin for {task}", target)
     out['notice'] = ('Post a public notice in speech', None)
     extra = {}
     for module in MODULES:
@@ -278,3 +276,6 @@ def finish(w, people, messages, events):
     c['outages'] = (c['outages'] + [int(bool(w['civ']['shortage']))])[-12:]
     for module in MODULES:
         module.finish(w, people, messages, events)
+    if w.get('information')=='local':
+        import knowledge
+        knowledge.observe(w,people)

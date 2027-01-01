@@ -79,3 +79,10 @@ theory sharing, alliances and embargoes. Unmatched offers return the next
 shift. Incoming cargo above capacity is reported lost. The countries have
 separate names, governments, populations and technology but the same underlying
 geography. There is no international relocation or shared electoral federation.
+
+## Local knowledge
+
+A fresh scenario with `"information": "local"` and society enabled limits the
+decision summary to local supplies and dated reports from visits or printing.
+Action availability, names and common meal coverage remain visible. Milestones
+are ranked by goal terms, current work, shortages, family loss and recency.

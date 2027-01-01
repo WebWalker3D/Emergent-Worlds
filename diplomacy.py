@@ -1,6 +1,7 @@
 """A federation steps independent archives at a one-turn communication barrier."""
 import civic
 import progress
+import foreign
 
 ACTIONS = {'quote_trade','meet_trade','expedition','dispatch_aid','envoy','exchange','share_theory','alliance','embargo'}
 
@@ -106,6 +107,11 @@ def route(states):
             dest, kind = d['dest'], d['kind']
             there = states[dest]['foreign']
             closed = name in there['blocked'] or dest in here['blocked']
+            if foreign.active(states[name]) and foreign.active(states[dest]):
+                closed = closed or foreign.disputed(here,dest) or foreign.disputed(there,name)
+            if kind.startswith('f_') and foreign.active(states[name]):
+                foreign.route(states,d,result,closed)
+                continue
             if kind=='alliance':
                 if closed:
                     continue
@@ -145,7 +151,9 @@ def receive(w,incoming,events):
         other,kind,item = d['origin'],d['kind'],d['item']
         if d['tick']!=w['tick']-1:
             raise ValueError('Foreign dispatch from wrong shift')
-        if kind=='expedition' and other not in f['contacts']:
+        if kind.startswith('f_') and foreign.active(w):
+            foreign.receive(w,d,events)
+        elif kind=='expedition' and other not in f['contacts']:
             f['contacts'].append(other)
             events.append('First contact with '+other+'.')
         elif kind in ('exchange','dispatch_aid','return'):

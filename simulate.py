@@ -89,6 +89,10 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
     if attempt:
         text.append('Keep every field very brief. Use empty strings for unchanged beliefs and goals.')
     fields = {'action': {'type': 'string', 'enum': keys}}
+    priced = {'ask', 'bid', 'hire'}.intersection(keys)
+    if priced:
+        fields['price'] = {'type': 'string', 'enum': ['', '1', '2', '3', '4', '5']}
+        text.append('price: for '+', '.join(sorted(priced))+' choose one digit 1–5 in coins. Otherwise use "".')
     if employment and 'tend' in choices:
         options = [k for k in keys if k in society.FALLBACKS]
         fields['fallback'] = {'type': 'string', 'enum': ['', *options]}
@@ -102,10 +106,10 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         system = messages[0]['content']
         if RESIDENT_LANGUAGE == 'es':
             system = system.replace('Usa "" cuando trabajes sola o solo.',
-                                    'Usa speech para los textos o precios solicitados. Si no se pide, déjalo vacío.')
+                                    'Usa speech para textos y price para precios. Deja los campos sin usar vacíos.')
         else:
             system = system.replace('Use "" when working alone.',
-                                    'Use speech for requested text or prices, otherwise leave empty.')
+                                    'Use speech for requested text, price for prices, otherwise leave empty.')
         messages[0]['content'] = system
     if OLLAMA_URL:
         return {'runtime': 'Ollama', 'employment': employment,
@@ -181,6 +185,8 @@ def infer(payload, aid, updates):
         d = {k: v.strip() for k, v in d.items()}
         if 'fallback' in fields and d['fallback'] not in fields['fallback']['enum']:
             raise ValueError('Invalid fallback')
+        if d['action'] in ('ask','bid','hire') and d.get('price') not in ('1','2','3','4','5'):
+            raise ValueError('Missing or invalid price')
         if not d['reason']:
             raise ValueError('Missing reason')
         return raw, d, None

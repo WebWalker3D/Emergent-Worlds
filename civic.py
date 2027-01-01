@@ -150,6 +150,9 @@ def act(w, by_id, p, action, target, decision, messages, events, links):
     key = str(pid)
     tick = w['tick'] + 1
     speech = ' '.join(decision.get('speech', '').split())[:100]
+    if action in ('ask','bid','hire'):
+        # Legacy decisions carried the price in speech.
+        speech = decision.get('price', speech)
     groups = c['groups']
     agreements = c['agreements']
     group = groups.get(p.get('guild'))

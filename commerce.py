@@ -32,9 +32,9 @@ def options(w, people, p, out, urgent):
         out['cancel_order'] = ('Cancel listing and recover escrow', own)
     else:
         if p['food'] >= 3:
-            out['ask'] = ('Sell 2 rations. Set price 1–5 in speech', None)
+            out['ask'] = ('Sell 2 rations. Set price 1–5 coins', None)
         if p['coins']:
-            out['bid'] = ('Bid for 2 rations. Set price 1–5 in speech', None)
+            out['bid'] = ('Bid for 2 rations. Set price 1–5 coins', None)
         if p['coins'] >= 3:
             out['lend'] = ('Offer 3 coins for 4 back within 12 shifts', None)
     orders = [(k,v) for k,v in c['orders'].items() if v['town']==town and v['owner']!=pid]
@@ -60,7 +60,7 @@ def options(w, people, p, out, urgent):
     if shop:
         out['close_shop'] = ('Close bakery and return payroll',None)
         if not shop['wage'] and p['coins']:
-            out['hire'] = ('Fund one shift. Set wage 1–5 in speech',None)
+            out['hire'] = ('Fund one shift. Set wage 1–5 coins',None)
     jobs = [(k,v) for k,v in c['shops'].items() if k!=key and v['town']==town and v['wage']]
     if jobs and p['energy']>=12 and w['stocks']['Orchards']>=3:
         k,v = civic.choose(jobs,w,p)

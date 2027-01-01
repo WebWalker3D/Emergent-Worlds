@@ -190,7 +190,7 @@ class InformationTests(unittest.TestCase):
         prompt = simulate.prepare(w,p,p[0],[],0)['body']['prompt']
         self.assertIn('Pinewatch via visit',prompt)
         self.assertNotIn('Public food',prompt)
-        self.assertIn('requested text or prices',prompt)
+        self.assertIn('requested text, price for prices',prompt)
 
     def test_salience(self):
         import knowledge
@@ -272,3 +272,18 @@ class ContinuityTests(unittest.TestCase):
         settle(w,people,{})
         self.assertIsNone(c['elections'][0]['winner'])
         self.assertEqual(c['elections'][0]['ballots'],{'1':1,'2':2})
+
+    def test_price_is_separate_from_free_text(self):
+        w, people = world()
+        p = people[0]
+        for _ in range(100):
+            req = simulate.prepare(w,people,p,[],0)
+            if 'bid' in req['options']:
+                break
+            settle(w,people,{})
+        self.assertIn('bid',req['options'])
+        self.assertIn('price',req['body']['json_schema']['required'])
+        intents = {q['id']:dict(action='rest') for q in people}
+        intents[1] = dict(action='bid', price='1', speech='I want two rations')
+        society.resolve(w,people,intents)
+        self.assertEqual(next(iter(w['community']['orders'].values()))['price'],1)

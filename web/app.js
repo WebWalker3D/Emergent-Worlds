@@ -634,6 +634,7 @@ async function turnPage(id,t,token){
  main.innerHTML=`<div class="trace"><a class="crumb" href="#resident/${id}">${icon('back',16)} ${esc(p.name)}’s history</a>
  <div class="row traceHead">${avatar(p,58)}<div><h1>${esc(before?.person.name||after?.person.name||p.name)} · ${t?'Turn '+fmt(t):'Founding'}</h1><small>${when((birth?end:start||end).world)}</small></div></div>
  <pre id="personalLive" hidden></pre><div class="card pad">${d?`<div class="row"><h2>Decision</h2>${tag(d.action)}</div><p class="gold">${esc(attempts.find(a=>a.decision).request.options[d.action])}</p><p>“${esc(d.reason)}”</p>${d.speech?`<p><b>${['rename','propose'].includes(d.action)?'Chosen name':'Proposed speech'}</b> · ${esc(d.speech)}</p>`:''}`:''}
+ ${d?.price&&['ask','bid','hire'].includes(d.action)?'<p>Price · '+esc(d.price)+' coins</p>':''}
  ${produceChoice(d,ledger,start?.world)}
  ${birth?`<h2>Birth</h2><p>First record for ${link(id)}${after.person.parent!=null?` · Parent ${link(after.person.parent)} · <a class="gold" href="${turnLink(after.person.parent,t)}">Parent’s decision ↗</a>`:''}</p><p>A birth has no model call.</p>`:`<h3>${t?'Outcome':'Arrival'}</h3>`}<p class="result">${esc(after?.effect||'Pending. The world advances when every resident has chosen an action.')}</p>
  ${after?`

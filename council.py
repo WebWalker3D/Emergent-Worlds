@@ -1,7 +1,8 @@
 """Municipal ballots, autonomous budgets, intercity agreements and restitution."""
 import civic
+import justice
 
-ACTIONS = {'stand','elect','motion','aye','nay','subsidize','treaty','ratify','terminate',
+ACTIONS = justice.ACTIONS | {'stand','elect','motion','aye','nay','subsidize','treaty','ratify','terminate',
            'complain','mediate','compensate','pardon'}
 POLICIES = ('autonomy','grid_pay','conservation','open_trade')
 
@@ -30,6 +31,8 @@ def trading(c,a,b):
 
 def context(w,p):
     g = w['community']['councils'].get(p['town'])
+    if 'justice' in w['community']:
+        yield from justice.context(w,p)
     if g:
         yield f"Council funds {g['funds']}. Grid wage {int(g['grid_pay'])}. Steward #{g['steward'] or 'vacant'}."
 
@@ -39,6 +42,8 @@ def options(w,people,p,out,urgent):
     g = c['councils'].get(name)
     if not g:
         return
+    if 'justice' in c:
+        justice.options(w,people,p,out,urgent)
     if pid not in g['candidates']:
         out['stand'] = ('Stand for town steward for 16 shifts',None)
     if g['candidates'] and str(pid) not in g['ballots']:
@@ -49,8 +54,9 @@ def options(w,people,p,out,urgent):
         out['motion'] = (f"Propose turning {policy} {'off' if g[policy] else 'on'}",policy)
     elif str(pid) not in g['motion']['ballots']:
         m = g['motion']
+        ballot = urgent if "justice" in c else out
         for a in ('aye','nay'):
-            out[a] = (f"Vote {a}: {m['policy']} = {m['value']}",None)
+            ballot[a] = (f"Vote {a}: {m['policy']} = {m['value']}",None)
     if p['coins']:
         out['subsidize'] = ('Donate 1 coin to town budget',None)
     if g['steward']==pid:
@@ -68,7 +74,7 @@ def options(w,people,p,out,urgent):
             continue
         if pid==case['victim']:
             if case['stage']=='incident':
-                urgent['complain'] = (f"Report theft by #{case['actor']}",k)
+                urgent['complain'] = (f"Report {justice.describe(case)} theft by #{case['actor']}. Optional statement in speech",k)
             urgent['pardon'] = ('Forgive theft claim',k)
         elif pid==case['actor'] and p['coins']:
             urgent['compensate'] = (f"Pay #{case['victim']} one coin in restitution",k)
@@ -76,16 +82,21 @@ def options(w,people,p,out,urgent):
             urgent['mediate'] = (f"Review recorded theft by #{case['actor']} and request restitution",k)
 
 
-def incident(w,victim,actor):
+def incident(w,victim,actor,loss="2 food"):
     c = w['community']
-    c['cases'][civic.uid(c)] = dict(actor=actor['id'],victim=victim['id'],town=actor['town'],
+    key = civic.uid(c)
+    c['cases'][key] = dict(actor=actor['id'],victim=victim['id'],town=actor['town'],
                                      tick=w['tick']+1,stage='incident')
+    if 'justice' in c:
+        c['cases'][key]['loss'] = loss
     civic.reputation(actor,'trust',-2)
 
 
 def act(w,people,p,a,target,speech,messages,events,links):
     c,pid,name,tick = w['community'],p['id'],p['town'],w['tick']+1
     g = c['councils'][name]
+    if a in justice.ACTIONS:
+        return justice.act(w,people,p,a,target,speech,messages,events,links)
     if a=='stand':
         g['candidates'].append(pid)
         return 'Registered as a candidate.'
@@ -125,6 +136,12 @@ def act(w,people,p,a,target,speech,messages,events,links):
         return 'Claim already resolved.'
     if a=='complain':
         case['stage'] = 'reported'
+        if 'justice' in c:
+            case['claim'] = speech[:80]
+            if g.get('court'):
+                case.update(filed=tick,votes={})
+            messages[case['actor']].append(f"Case {target} reported: {justice.describe(case)}.")
+            events.append(f"{name} case {target} reported.")
     elif a=='mediate':
         case['stage'] = 'mediated'
         messages[case['actor']].append('Steward requested restitution.')
@@ -135,7 +152,14 @@ def act(w,people,p,a,target,speech,messages,events,links):
             p['coins'] -= 1
             people[case['victim']]['coins'] += 1
             civic.reputation(p,'trust',1)
-        del c['cases'][target]
+            if case['stage']=='upheld':
+                civic.reputation(p,'accountability',1)
+            if 'justice' in c:
+                messages[case['victim']].append(f"Received one coin for case {target}.")
+        if 'justice' in c:
+            justice.close(w,target,'paid' if a=='compensate' else 'pardoned',tick,events)
+        else:
+            del c['cases'][target]
     return f"Case {target}: {a}."
 
 
@@ -172,9 +196,12 @@ def finish(w,people,messages,events):
             events.append(f"{town} {'passed' if passed else 'rejected'} {m['policy']} = {m['value']}.")
             g['motion'] = None
     del c['votes'][:-20]
-    for k,r in list(c['cases'].items()):
-        if tick-r['tick']>=20 or r['victim'] not in alive or r['actor'] not in alive:
-            del c['cases'][k]
+    if 'justice' in c:
+        justice.finish(w,people,messages,events)
+    else:
+        for k,r in list(c['cases'].items()):
+            if tick-r['tick']>=20 or r['victim'] not in alive or r['actor'] not in alive:
+                del c['cases'][k]
     for k,d in list(c['treaties'].items()):
         if not d['active'] and tick-d['tick']>=16:
             del c['treaties'][k]

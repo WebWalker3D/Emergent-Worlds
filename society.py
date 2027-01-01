@@ -509,7 +509,7 @@ def _ledger(w, p, partner):
 
 
 def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False,
-            survival=False, employment=False, community=False, incoming=None):
+            survival=False, employment=False, community=False, incoming=None, justice=False):
     """Apply exactly one complete turn, returning effects, public events, links.
 
     Input must contain an allowed action for every resident. This preflight
@@ -725,6 +725,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             w['community']['metrics']['wasted'] = overflow
             w['community']['outages'] = [int(bool(w['civ']['shortage']))]
         events.append("The civic register opened. Residents can organize and make agreements.")
+    if justice and 'community' in w:
+        civic.council.justice.begin(w)
     if 'foreign' in w:
         civic.diplomacy.receive(w,incoming or [],events)
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}

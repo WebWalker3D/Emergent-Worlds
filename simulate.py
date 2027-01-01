@@ -350,7 +350,7 @@ def turn(db, pool, incoming=None):
     audit = {}
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
-        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming)
+        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True)
     assert world['tick'] == tick
     # Even with every decision accepted, Pause holds the boundary. A restart
     # reconstructs the same settlement from those accepted calls.

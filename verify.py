@@ -62,6 +62,7 @@ def verify(db, start=1, backfill=False):
             prior, people, decisions, audit, enable='civ' in expected,
             registry='names' in expected, expansion='lands' in expected, survival=activating,
             employment='employment' in expected, community=expected.get('community',{}).get('version',0),
+            justice='justice' in expected.get('community',{}),
             incoming=expected.get('foreign',{}).get('inbox'))
         receipts = gifts.replay(db, prior, people, events)
         if activating:

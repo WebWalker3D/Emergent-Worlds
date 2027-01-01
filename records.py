@@ -12,6 +12,7 @@ def summary(db, tick, world, events):
                                        FROM attempts WHERE tick=?""",(tick,)).fetchone()
     overflow = next((s.split()[2] for s in events if s.startswith('Storage full. ')), '0')
     population = sum(actions.values()) - sum(t==tick for t in life.get('memorial',{}).values())
+    population -= sum(d['kind']=='m_move' for d in world.get('foreign',{}).get('dispatches',[]))
     return dict(tick=tick, population=population, food=world['food'], wood=world['wood'],
                 stone=world['stone'], treasury=world['treasury'], power=civ.get('power',0),
                 shortage=civ.get('shortage',0), generated=metrics.get('generated'),

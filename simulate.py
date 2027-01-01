@@ -278,6 +278,8 @@ class Pacer:
         return max(0, self.last + interval - now)
 
     def record(self, db):
+        if not self.total:
+            return
         if self.full:
             unit = (time.monotonic()-self.start)/self.total
             db.execute("""UPDATE clock_control SET seconds_per_call=

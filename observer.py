@@ -13,7 +13,8 @@ import progress
 import gifts
 
 WEB = Path(__file__).with_name('web')
-FILES = {'index.html', 'app.js', 'map.js', 'atlas.js', 'portraits.js', 'style.css', 'mark.svg', 'icons.js'}
+FILES = {'index.html', 'app.js', 'map.js', 'view.js', 'pixels.js', 'kit.js', 'layouts.js', 'actors.js', 'atlas.js', 'portraits.js',
+         'style.css', 'mark.svg', 'icons.js'}
 MEDIA_TYPES = {'.html': 'text/html', '.js': 'text/javascript',
                '.css': 'text/css', '.svg': 'image/svg+xml'}
 

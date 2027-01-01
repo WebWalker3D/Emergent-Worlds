@@ -1,5 +1,6 @@
 """Integration tests use isolated SQLite files and a simulated transport."""
 import json
+from contextlib import redirect_stdout
 from pathlib import Path
 from queue import SimpleQueue
 import sqlite3
@@ -37,6 +38,44 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(data['progress'], 0)
         with self.assertRaises(ValueError):
             observer.query(db,'/api/person',{'pid':['not an id']})
+
+    def test_great_person_emerges_and_keeps_their_drive_after_restart(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        def genesis():
+            return society.genesis(great_people=True)
+
+        archive.initialize(db, genesis)
+
+        def rest(payload, aid, updates):
+            decision = dict(action='rest', reason='Take a break', speech='', belief='', motivation='')
+            if 'fallback' in payload['body']['json_schema']['properties']:
+                decision['fallback'] = ''
+            return dict(choices=[dict(message=dict(content=json.dumps(decision)))]), decision, None
+
+        with simulate.futures.ThreadPoolExecutor(2) as pool, patch('simulate.infer', side_effect=rest), \
+                redirect_stdout(io.StringIO()):
+            for _ in range(6):
+                self.assertTrue(simulate.turn(db, pool))
+            profile_owner, = (p for p in archive.residents(db, 6) if 'great' in p)
+            profile = profile_owner['great']
+            self.assertEqual(profile['since'], 6)
+            self.assertIn(profile_owner['name'], ' '.join(observer.period(db, 6)['events']))
+            archive.initialize(db, genesis)
+            self.assertTrue(simulate.turn(db, pool))
+            verify.verify(db)
+
+        pid = profile_owner['id']
+        current = next(p for p in archive.residents(db, 7) if p['id'] == pid)
+        self.assertEqual(current['great'], profile)
+        earlier_prompt, new_prompt = [archive.unpack(row['request'])['body']['prompt']
+                                      for row in db.execute('SELECT request FROM attempts '
+                                                            'WHERE pid=? AND tick IN (6,7) ORDER BY tick', (pid,))]
+        self.assertNotIn(profile['drive'], earlier_prompt)
+        self.assertIn(profile['drive'], new_prompt)
+        result = observer.query(db, '/api/turn', {'tick': ['7'], 'pid': [str(pid)]})
+        self.assertEqual(result['after']['action'], 'rest')
 
     def test_stream(self):
         p = self.people[0]

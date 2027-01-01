@@ -63,6 +63,16 @@ class SurvivalTests(unittest.TestCase):
             self.settle()
         self.assertEqual((p["health"], p["nutrition"], p["condition"]), (100,100,"Healthy"))
 
+    def test_model_sees_the_opening_meal_shortfall(self):
+        self.world.update(ruleset=2, food=1)
+        self.people[0]["food"] = 2
+        self.world["life"]["missed"] = 2
+        request = simulate.prepare(self.world, self.people, self.people[1], [], 0)
+        text = request["messages"][-1]["content"]
+        self.assertIn("2 residents have no personal ration", text)
+        self.assertIn("short by 1 ration", text)
+        self.assertIn("2 residents missed a meal last shift", text)
+
     def test_zero_energy_foraging_uses_one_real_ration_and_can_fail(self):
         self.world["stocks"].update(Orchards=1, Harbor=0)
         for p in self.people:
@@ -151,6 +161,33 @@ class SurvivalTests(unittest.TestCase):
         self.settle()
         self.assertEqual((child["age"], child["role"]), (18, trade))
         self.assertTrue({"fish", "harvest"} & self.options(child).keys())
+
+    def test_sharing_prioritizes_need_before_family_in_new_worlds(self):
+        donor, child, neighbor = self.people
+        donor.update(food=2, children=[child['id']])
+        neighbor.update(food=1, health=25, nutrition=16, hunger=8)
+
+        def recipient():
+            return society._choices(self.world, self.people, donor)['share'][1]
+
+        self.world['ruleset'] = 2
+        self.assertEqual(recipient(), child['id'])  # Empty personal stores come first.
+        neighbor['food'] = 0
+        self.assertEqual(recipient(), neighbor['id'])  # Lower health.
+        neighbor['health'] = child['health']
+        self.assertEqual(recipient(), neighbor['id'])  # Lower nutrition.
+        neighbor['nutrition'] = child['nutrition']
+        self.assertEqual(recipient(), neighbor['id'])  # More missed meals.
+        neighbor['hunger'] = child['hunger']
+        self.assertEqual(recipient(), child['id'])  # Family breaks a tie.
+
+        neighbor.update(health=25, nutrition=16, hunger=8, condition='Critical')
+        del self.world['ruleset']
+        self.assertEqual(recipient(), child['id'])  # Archived choices keep their binding.
+        self.world['ruleset'] = 2
+        self.settle(changes={donor['id']: 'share'})
+        self.assertEqual(self.audit[donor['id']]['target'], neighbor['id'])
+        self.assertEqual(neighbor['last_meal'], 'personal')
 
     def test_no_automatic_birth_no_retroactive_damage(self):
         w, people = society.genesis()

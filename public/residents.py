@@ -27,9 +27,11 @@ def _portrait(p, size):
             f'width="{size}" height="{size}">')
 
 
-def _turn(pid, tick, label=None):
-    text = label or (f"Turn {tick:,}" if tick else "Founding")
-    return f'<a href="/live/#turn/{int(pid)}/{int(tick)}">{escape(text)}</a>'
+def _turn(tick, available, label=None):
+    text = escape(label or (f"Turn {tick:,}" if tick else "Founding"))
+    if tick in available:
+        return f'<a href="#turn-{tick}">{text}</a>'
+    return text
 
 
 def _location(data, p):
@@ -98,16 +100,16 @@ def _changes(rows, key):
     return revisions
 
 
-def _outlook(p, record, key, heading):
+def _outlook(record, key, heading, available):
     value = record[key]
     start, first = value["initial"]
     latest, current = value["latest"]
     if latest == start:
-        history = f'Since {_turn(p["id"], start, "founding" if not start else None)}'
+        history = f'Since {_turn(start, available, "founding" if not start else None)}'
     else:
         count = value["changes"]
-        history = (f'{count} revision{"s" if count != 1 else ""} · Last changed on {_turn(p["id"], latest)}'
-                   f'<p>{_turn(p["id"], start)} · {escape(first)}</p>')
+        history = (f'{count} revision{"s" if count != 1 else ""} · Last changed on {_turn(latest, available)}'
+                   f'<p>{_turn(start, available)} · {escape(first)}</p>')
     return (f'<section><h2>{heading}</h2><blockquote>“{escape(current)}”</blockquote>'
             f'<div class="rp-revisions">{history}</div></section>')
 
@@ -136,27 +138,27 @@ def _action(r):
     return ACTIONS.get(r["action"], r["action"].capitalize())
 
 
-def _decisions(pid, decisions):
+def _decisions(decisions):
     items = []
     for r in decisions:
         tick = int(r["tick"])
         reason = escape(r["reason"])
-        items.append(f'<li><h3>{_turn(pid, tick)} <span>{escape(_action(r))}</span></h3>'
+        items.append(f'<li id="turn-{tick}"><h3>Turn {tick:,} <span>{escape(_action(r))}</span></h3>'
                      f'<blockquote>“{reason}”</blockquote><p>{escape(r["effect"])}</p></li>')
     if not items:
         return ""
     return ('<section class="rp-turns"><h2>Selected decisions</h2>'
-            '<p>Each quote gives the resident’s stated reason. Open a turn to see the full record.</p>'
+            '<p>Each quote gives the resident’s stated reason. The text beneath it records what happened.</p>'
             f'<ol>{"".join(items)}</ol></section>')
 
 
-def _relationships(data, p, record):
+def _relationships(data, p, record, available):
     cards = []
     for score, other in _bonds(data, p):
         oid = int(other["id"])
         shared = record["contacts"].get(str(oid))
         intro = record["first"]["relationships"].get(str(oid), 0)
-        detail = (_turn(p["id"], shared, f'Last contact · Turn {shared}')
+        detail = (_turn(shared, available, f'Last contact · Turn {shared}')
                   if shared else "No recorded encounters")
         cards.append(f'<li><a class="rp-neighbor" href="/residents/{oid}/">{_portrait(other, 40)}'
                      f'<span>{escape(other["name"])}</span></a>'
@@ -181,6 +183,7 @@ def profile(data, pid):
     p = _people(data)[pid]
     record = data["records"][str(pid)]
     decisions = record["decisions"]
+    available = {0, *(r["tick"] for r in decisions)}
     place, town = _location(data, p)
     facts = [("Age", str(int(p["age"]))), ("Trait", p["trait"].capitalize()), ("Location", f"{place} · {town}"),
              ("Energy", f'{int(p["energy"])} / 100'), ("Food", str(int(p["food"]))), ("Coins", str(int(p["coins"])))]
@@ -189,11 +192,11 @@ def profile(data, pid):
     began = (f'{escape(first["name"])} started in {escape(first["place"])} '
              f'as a {escape(first["role"].lower())}.')
     return (f'<div class="rp-profile"><dl>{stats}</dl>'
-            f'<p class="rp-origin">{_turn(pid, 0)} · {began}</p>'
-            f'<div class="rp-outlook">{_outlook(p, record, "belief", "Belief")}'
-            f'{_outlook(p, record, "motivation", "Motivation")}</div>'
-            f'<div class="rp-story">{_decisions(pid, decisions)}<aside>'
-            f'{_relationships(data, p, record)}{_counts(record)}</aside></div></div>')
+            f'<p class="rp-origin" id="turn-0">Founding · {began}</p>'
+            f'<div class="rp-outlook">{_outlook(record, "belief", "Belief", available)}'
+            f'{_outlook(record, "motivation", "Motivation", available)}</div>'
+            f'<div class="rp-story">{_decisions(decisions)}<aside>'
+            f'{_relationships(data, p, record, available)}{_counts(record)}</aside></div></div>')
 
 def summarize(snapshot):
     """Retain only the published facts and quotes, with no prompts or raw frames."""

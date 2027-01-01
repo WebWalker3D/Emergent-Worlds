@@ -19,6 +19,7 @@
 .rp-profile dd { margin:3px 0 0; font-size:17px; color:#fff6e4 }
 .rp-profile .rp-origin { margin:15px 0 24px }
 .rp-outlook, .rp-story { display:grid; gap:clamp(20px,3vw,42px) }
+.rp-profile [id^="turn-"] { scroll-margin-top:110px }
 .rp-outlook { grid-template-columns:1fr 1fr; margin-bottom:42px }
 .rp-outlook section, .rp-profile aside section { background:#121922; border:1px solid var(--edge); border-radius:14px; padding:clamp(18px,2.2vw,28px) }
 .rp-profile h2 { margin:0 0 10px }

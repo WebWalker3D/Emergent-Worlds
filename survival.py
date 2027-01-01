@@ -84,6 +84,19 @@ def context(w, people, p):
               "Hunger continues at zero energy. Zero health means permanent death. "
               "Talk and meetings change bonds only. A promise does not deliver food. "
               "Harvest and fishing need 15 energy.")
+    if w.get("ruleset", 1) >= 2:
+        unfed = sum(q["food"] == 0 for q in people)
+        shortfall = max(0, unfed - w["food"])
+        pending = (f"The pantry is short by {shortfall} ration{'s' if shortfall != 1 else ''} before actions."
+                   if shortfall else "The pantry can currently cover them.")
+        missed = w["life"]["missed"]
+        detail += (f" {unfed} resident{'s have' if unfed != 1 else ' has'} no personal ration. {pending}"
+                   f" {missed} resident{'s' if missed != 1 else ''} missed a meal last shift.")
+        if shortfall and not p["food"]:
+            detail += (" You risk missing this meal. Give extra weight to an available action that can"
+                       " secure food this shift. Harvest, fish or forage can put food in your own stores."
+                       " Produce is subject to limited job slots and puts any food in the shared pantry."
+                       " If you apply, consider a fallback. A conversation takes the whole shift.")
     if penalty:
         detail += f" Ill health reduces gathering by {penalty} and rest by {8*penalty} energy."
     if p["parent"] or p["children"]:

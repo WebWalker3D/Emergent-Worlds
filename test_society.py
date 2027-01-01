@@ -4,6 +4,7 @@ import json
 import random
 import unittest
 
+import progress
 import society as s
 
 
@@ -134,6 +135,38 @@ class SocietyTests(unittest.TestCase):
             self.assertEqual((p["food"], p["energy"]), (0, 12))
             self.assertIn("Lost 4 energy", effects[p["id"]])
             self.assertIn("Recovered 12 energy overnight", effects[p["id"]])
+
+    def test_full_material_storage_leaves_room_only_for_other_resource(self):
+        self.world.update(ruleset=2, wood=1000, stone=999)
+        choices = self.choices(self.people[0])
+        self.assertNotIn("log", choices)
+        self.assertIn("up to 1 public stone", choices["mine"])
+        self.world["stone"] = 1000
+        self.assertFalse({"log", "mine"} & self.choices(self.people[0]).keys())
+
+    def test_failed_harvests_do_not_deplete_soil(self):
+        self.world["ruleset"] = 2
+        self.world["stocks"].update(Orchards=1, Harbor=0)
+        progress.begin(self.world, self.people, [])
+        self.world["civ"]["soil"] = 70
+        for pid in range(1, 5):
+            self.turn[pid]["action"] = "harvest"
+        effects, _, _ = self.settle()
+        self.assertEqual(sum("Collected 1 food" in effect for effect in effects.values()), 1)
+        self.assertEqual(self.world["civ"]["soil"], 71)
+
+    def test_theft_does_not_change_weather(self):
+        self.world.update(ruleset=2, tick=7, day=2, phase="Night")
+        thief, neighbor = self.people[:2]
+        for person in self.people:
+            person["food"] = 0
+        neighbor.update(place=thief["place"], food=3)
+        w, people = json.loads(json.dumps([self.world, self.people]))
+        self.settle()
+        self.turn[thief["id"]]["action"] = "steal"
+        _, _, links = s.resolve(w, people, self.turn)
+        self.assertEqual(len(links), 1)
+        self.assertEqual(w["weather"], self.world["weather"])
 
     def test_full_year_invariants(self):
         # Random legal actions stress contested resources and social transfers.

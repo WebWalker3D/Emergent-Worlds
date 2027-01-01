@@ -275,7 +275,7 @@
     if(cache?.key===key) {
       canvas.width=W;canvas.height=H;
       canvas.getContext('2d',{alpha:false}).putImageData(cache.frame,0,0);
-      return pins;
+      return cache.view;
     }
     if(!region) region=terrain();
     const p=pen(canvas,42018);
@@ -283,6 +283,7 @@
     const {image,ranges,fog,biomes}=region;
     const frame=ctx.createImageData(W,H);
     const reach=lands.map((l,i)=>i===0?121:l.founded!=null?157:l.survey?22+Math.min(1,l.survey/Math.max(1,l.goal))*112:-100);
+    const open=new Uint8Array(W*H);
     const explored=reach.length===pins.length&&reach.every(r=>r>120);
     // The unexplored coast is a faint silhouette. Survey work clears a halo
     // around each new site until the whole region has been mapped.
@@ -290,6 +291,7 @@
       let d=-100;
       for(let j=0;j<reach.length;j++) d=Math.max(d,reach[j]-ranges[j][i]);
       const alpha=explored?1:Math.min(1,Math.max(.15,(d+34)/41));
+      if(!biomes[i]&&alpha>.8&&Math.hypot(i%W-504,Math.floor(i/W)-252)>38) open[i]=1;
       const q=(Math.floor(fog[i]/5)*4)+(biomes[i]?7:-3);
       frame.data[i*4]=image.data[i*4]*alpha+(32+q)*(1-alpha);
       frame.data[i*4+1]=image.data[i*4+1]*alpha+(48+q)*(1-alpha);
@@ -340,9 +342,12 @@
     }
     oval(x,y,3,3,ink);oval(x,y,2,2,amber);
     box(x-2,y-31,1,7,cream);box(x+2,y-31,1,7,cream);line(x-2,y-31,x+2,y-25,cream);
-    cache={key,frame:ctx.getImageData(0,0,W,H)};
-    return pins;
+    // Label positions, and the charted water that can sparkle.
+    cache={key,frame:ctx.getImageData(0,0,W,H),view:{pins,open}};
+    return cache.view;
   };
+
+  drawAtlas.pins=pins;
 
   // The orbital settlement is viewed above the planet's limb. Additional
   // pressure modules and berths appear as residents enlarge the outpost.

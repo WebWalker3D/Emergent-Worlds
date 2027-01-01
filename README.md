@@ -1,6 +1,6 @@
 # Emergent Worlds
 
-[**Watch the original world live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Meet all 100 residents](https://civ.kairo.icu/residents/) · [How the AI works](https://civ.kairo.icu/how-it-works/)
+[**Watch Alderfall live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Explore the original resident archive](https://civ.kairo.icu/residents/) · [How the AI works](https://civ.kairo.icu/how-it-works/)
 
 **Watch 100 people build a civilization, one decision at a time.** A grower can leave the orchard to finish a watermill. A neighbor can vote to share more of the harvest. A settler can choose a new name, move to another town or spend the rest of the season at home. Open any resident's page to follow what they knew, what they tried and what happened next.
 
@@ -40,7 +40,7 @@ Go creates a private **Gifts.html** shortcut in your data folder while it is run
 | --- | --- |
 | **World** | Watch residents move around town. Follow the food supply, timber, stone, treasury, weather and public works. Zoom out to the region to see surveys, housing and migration. |
 | **Live** | See the actual model responses arrive as text. The counters distinguish people waiting, generating and finished. Select a resident to see the request behind a choice. |
-| **Residents** | Each resident has a permanent page for health, meals, family, beliefs, motivations, relationships, tools, skills, memories and personal history. The memorial keeps the records of those who die. Search by a current or former name. |
+| **Residents** | Each resident has a permanent page for health, meals, family, beliefs, motivations, relationships, tools, skills, memories and personal history. Filter for **Great people** to follow residents with an enduring drive. The memorial keeps the records of those who die. Search by a current or former name. |
 | **Decision log** | Inspect the prompt, memories recalled, available actions, raw response, validation attempts and stated reason. Compare the person's before and after snapshots, direct effects, other interactions and net changes for the turn. |
 | **Technology** | Follow each research contribution and prototype attempt. See who supplied the last piece and what the invention changed. |
 | **Names** | Follow personal name changes and public proposals, ballots, reasons and outcomes. Earlier records keep the names used at the time. |
@@ -69,6 +69,8 @@ Research and successful prototypes can carry the settlement from the Agrarian er
 [![The regional map showing the original settlement and six unsurveyed sites](docs/screenshots/region.png)](docs/screenshots/region.png)
 
 The world begins with **100 founders**. Missing meals depletes nutrition even at zero energy. Residents can forage at zero energy, become ill and recover, or die from starvation or old age. Healthy adults can choose to raise children when supplies and housing allow. Children grow up with their own memories and decisions. The target remains 100 living residents. Empty places can stay empty.
+
+**Great people** occasionally emerge among the living adults. A lasting drive can draw someone toward research, exploration or community care. The resident weighs that drive alongside immediate needs and the choices they have each turn. An action’s effect still depends on its cost, other residents’ choices and the state of the world. The Chronicle records the turn the drive emerged, and the resident’s profile carries it forward.
 
 There are six additional land sites and one potential orbital habitat. Discoveries, construction and migration happen within the [simulation rules](RULES.md). The model chooses among actions available to each person. Outcomes depend on supplies, competing choices and the rules of the world.
 

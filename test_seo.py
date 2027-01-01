@@ -202,24 +202,16 @@ class PublicSearchTests(unittest.TestCase):
                 self.assertIn(name, profile.headings[0])
                 self.assertIn(name, profile.titles[0])
                 self.assertIn(name, profile.meta["description"][0])
-                self.assertIn(f"/live/#resident/{pid}", profile.links)
-                self.assertIn(f"/live/#turn/{pid}/0", profile.links)
-                self.assertIn(f"/live/#turn/{pid}/{self.snapshot['tick']}", profile.links)
+                self.assertIn("Original Alderfall run", " ".join(profile.text))
+                self.assertIn("turn-0", profile.ids)
+                for decision in self.snapshot["records"][str(pid)]["decisions"]:
+                    self.assertIn(f"turn-{decision['tick']}", profile.ids)
+                self.assertIn(f"#turn-{self.snapshot['tick']}", profile.links)
 
-    def check_live_route(self, fragment, source):
+    def check_live_route(self, fragment):
         fields = fragment.split("/")
         view = fields[0]
-        if view in ("resident", "turn"):
-            self.assertEqual(len(fields), 3 if view == "turn" else 2)
-            self.assertIn(f"/residents/{fields[1]}/", PROFILES)
-            if view == "turn":
-                # Verified meal and production examples after the founding snapshot.
-                if int(fields[2]) > self.snapshot["tick"]:
-                    self.assertEqual(source, "/how-it-works/")
-                    self.assertIn(fragment, {"turn/32/103", "turn/49/102", "turn/52/126"})
-                else:
-                    self.assertGreaterEqual(int(fields[2]), 0)
-        elif view == "invention":
+        if view == "invention":
             self.assertEqual(len(fields), 2)
             self.assertIn(fields[1], progress.CATALOG)
         else:
@@ -241,7 +233,7 @@ class PublicSearchTests(unittest.TestCase):
                         self.assertTrue((self.root / path.lstrip("/")).is_file(), path)
                         continue
                     if anchor and path == "/live/":
-                        self.check_live_route(anchor, route)
+                        self.check_live_route(anchor)
                     elif anchor:
                         self.assertIn(anchor, self.pages[path].ids)
                     if ref in doc.links:

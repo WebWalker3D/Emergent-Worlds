@@ -13,6 +13,12 @@ Turn 0 records the founding. Each subsequent turn, or tick, advances one shift. 
 
 A resident's **memory** records the chosen action, what actually happened and their stated reason. The prompt recalls the three newest memories, plus one rotating older experience from the last 48 entries when available. Social encounters take priority for that fourth slot. After the archive passes 48 entries, one older experience from the rest of the resident’s life returns as well. A second retry with a shortened prompt uses only the latest memory. Each recalled excerpt is limited to 300 characters. The archive retains the full entries, including incoming interactions. A model's stated reason is its own account of the choice. The simulation determines the outcome.
 
+## Great People
+
+In a fresh world, a resident can develop an enduring drive as a **Great Person**. The drives are inventor, builder, steward, organizer, explorer, and producer. The first opportunity comes at turn 6. Later opportunities occur 40 to 90 turns apart, with at most three Great People alive at once. Any eligible adult can emerge, including residents born after the founding.
+
+The drive emphasizes relevant choices in the resident’s prompt and persists through changes to their trade or immediate motivation. They can still choose any available action. They pay the normal costs and draw their place in the normal work order. The Chronicle records the emergence, and the resident’s profile shows their drive.
+
 ## Work and food
 
 A shift offers a selection of jobs and contacts. Jobs can take people across town. Residents need at least 15 energy for labor. A successful job costs 15 energy. A failed job can still move the worker to the site. Rest restores 42 energy, plus bathhouse improvements, up to a personal maximum of 100.
@@ -62,7 +68,7 @@ Contacts come from the resident's district at the start of the shift. Both parti
 
 - **Talk** strengthens both bonds. A teacher makes a larger impression on the listener.
 - **Meet** lets a resident seek out someone named in their motivation, moving to that person’s starting district to talk.
-- **Share** sends one ration to a neighbor with less food. The recipient's bond grows especially strongly if a healer helps.
+- **Share** sends one ration to a neighbor with less food. When neighbors have the same amount, a fresh world prioritizes those in worse health or with greater hunger. The recipient's bond grows especially strongly if a healer helps.
 - **Trade** buys two rations for one coin from someone with at least three rations. Merchants and weavers earn more trust from the seller.
 - **Steal** risks a two-ration theft. Success requires enough food at settlement and a 60% lottery win. Even failed attempts damage both bonds.
 - **Visit** lets an isolated resident travel to another district when their only other option is rest.
@@ -97,7 +103,7 @@ Projects begin at level zero. The first level costs 24 work points, and each lat
 | Granary | Market | Room for 60 more rations |
 | Bathhouse | Commons | 2 more energy per rest, up to a bonus of 30 |
 
-Sources replenish each shift up to their local limits. Winter reduces fruit and fish replenishment. Rain adds fruit, while storms and snow halve base fruit and fish replenishment before project bonuses. Weather changes at dawn. These changes affect the supply available for the next round of work.
+Sources replenish each shift up to their local limits. Winter reduces fruit and fish replenishment. Rain adds fruit, while storms and snow halve base fruit and fish replenishment before project bonuses. Weather changes at dawn and uses its own draw in fresh worlds. These changes affect the supply available for the next round of work.
 
 ## Historical development
 

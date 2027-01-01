@@ -81,9 +81,23 @@ GOALS = (
     "Prove that {project} is worth the cost", "Make peace with {rival}",
     "Outdo {rival} at work", "Learn about other trades from {friend}",
 )
+GREAT_DRIVES = {
+    "inventor": ("Inventor", "Pursue useful discoveries, keep testing them and put proven ideas to work.",
+                 ("study", "explore", "apply")),
+    "builder": ("Builder", "Create lasting public works and secure the materials to finish them.",
+                ("build", "develop", "log", "mine", "craft")),
+    "steward": ("Steward", "Keep neighbors fed and protect the land and waters they depend on.",
+                ("restore", "share", "harvest", "fish", "forage")),
+    "organizer": ("Organizer", "Build trust across households and rally neighbors around shared decisions.",
+                  ("talk", "seek", "vote", "support", "oppose", "propose")),
+    "explorer": ("Explorer", "Open new places to live and work by investigating unfamiliar territory.",
+                 ("survey", "found", "migrate", "develop")),
+    "producer": ("Producer", "Build reliable supplies by filling essential jobs and bottlenecks.",
+                 ("tend", "log", "mine", "smelt", "generate", "fabricate")),
+}
 
 
-def genesis():
+def genesis(*, great_people=False, ruleset=1):
     rng = random.Random(429)
     world = dict(tick=0, day=1, phase=PHASES[0], season=SEASONS[0], weather="Clear",
                  food=230, wood=46, stone=34, treasury=240, pantry_capacity=600,
@@ -92,6 +106,10 @@ def genesis():
                      key: dict(progress=0, goal=24, level=0, benefit=benefit, place=site)
                      for key, (site, benefit) in PROJECTS.items()
                  })
+    if great_people:
+        world["great_people"] = dict(next=6, emerged=0)
+    if ruleset != 1:
+        world["ruleset"] = ruleset
     names = NAMES.copy()
     rng.shuffle(names)
     roles = list(ROLES) * 8 + ["Grower", "Fisher", "Forester", "Miner"]
@@ -136,12 +154,16 @@ def _choices(w, people, p):
     result = {"rest": (f"Recover {_rest(w,p)} energy here", None)}
     tech = w.get("civ",{}).get("known",{})
     if p["energy"] >= 15 or ("bronze" in tech and p["energy"] >= 11):
+        available_units = {action: w["stocks"][place] for action, (place, _, _) in GATHER.items()}
+        if w.get("ruleset", 1) >= 2:
+            for action, item in (("log", "wood"), ("mine", "stone")):
+                available_units[action] = min(available_units[action], 1000 - w[item])
         # One food source and one material are offered each shift. An exhausted
         # source shifts the opportunity toward the remaining alternative.
         for pair in [("harvest", "fish"), ("log", "mine")]:
             if p["energy"] < 15 and pair[0]=="harvest":
                 continue
-            possible = [act for act in pair if w["stocks"][GATHER[act][0]] > 0]
+            possible = [act for act in pair if available_units[act] > 0]
             if not possible:
                 continue
             action = skill if skill in possible and rng.random() < .65 else rng.choice(possible)
@@ -149,7 +171,7 @@ def _choices(w, people, p):
             bonus = 2 if (action=="log" and "mill" in tech) or (action=="mine" and "rail" in tech) else 0
             if "lands" in w:
                 bonus+=frontier.tool_bonus(p,action)
-            units = min(w["stocks"][place], base + bonus + int(skill == action) * 2 - life.impairment(p))
+            units = min(available_units[action], base + bonus + int(skill == action) * 2 - life.impairment(p))
             if item == "food":
                 tax = min(POLICIES[w["policy"]], units - 1)
                 gain = f"{units} food ({tax} public)"
@@ -172,9 +194,13 @@ def _choices(w, people, p):
         known = [q for q in nearby if relation(q)]
         contact = rng.choice(known) if known and rng.random() < .6 else nearby[0]
         result["talk"] = (f"Speak to {identify(contact)}, {contact['role']}", contact["id"])
-        needy = min(nearby, key=lambda q: q["food"])
-        if "life" in w and p["children"]:
+        if "life" in w and w.get("ruleset", 1) >= 2:
+            needy = min(nearby, key=lambda q: (q["food"], q["health"], q["nutrition"],
+                                               -q["hunger"], q["id"] not in p["children"]))
+        elif "life" in w and p["children"]:
             needy = min(nearby, key=lambda q: (q["food"], q["id"] not in p["children"]))
+        else:
+            needy = min(nearby, key=lambda q: q["food"])
         if p["food"] >= 2 and needy["food"] < p["food"]:
             result["share"] = (f"Give 1 food to {identify(needy)}, has {needy['food']}", needy["id"])
         supplier = max(nearby, key=lambda q: q["food"])
@@ -218,6 +244,43 @@ def _choices(w, people, p):
 def options(world, people, p):
     return {k: naming.display(world,v[0]) if k not in naming.ACTIONS else v[0]
             for k, v in _choices(world, people, p).items()}
+
+
+def great_drive(person, choices):
+    profile = person.get("great")
+    if not profile:
+        return ""
+    _, _, preferred = GREAT_DRIVES[profile["key"]]
+    relevant = [key for key in preferred if key in choices]
+    detail = (f"Your lasting drive as a {profile['title']}: {profile['drive']} "
+              "This drive carries unusual weight even when your immediate motivation changes.")
+    if relevant:
+        detail += (f" Give serious weight to these available actions: {', '.join(relevant)}. "
+                   "Consider your condition and whether the action can make progress.")
+    return detail
+
+
+def _emerge_great_person(w, people, messages, events):
+    schedule = w.get("great_people")
+    if not schedule or w["tick"] < schedule["next"]:
+        return
+    tick = w["tick"]
+    rng = random.Random(761003 + tick)
+    schedule["next"] = tick + rng.randint(40, 90)
+    living = [p for p in people if p.get("died") is None]
+    active = {p["great"]["key"] for p in living if "great" in p}
+    candidates = sorted((p for p in living if p["age"] >= 18 and "great" not in p),
+                        key=lambda p: p["id"])
+    if len(active) >= 3 or not candidates:
+        return
+    person = rng.choice(candidates)
+    key = rng.choice([key for key in GREAT_DRIVES if key not in active])
+    title, drive, _ = GREAT_DRIVES[key]
+    person["great"] = dict(key=key, title=title, drive=drive, since=tick)
+    schedule["emerged"] += 1
+    detail = f"{person['name']} emerged as a great {title.lower()}. {drive}"
+    messages[person["id"]].append(detail)
+    events.append(detail)
 
 
 def context(world, people, p):
@@ -385,6 +448,8 @@ def _advance(w, rng, events):
         w["season"] = SEASONS[season]
         events.append(f"{w['season']} begins in Alderfall.")
     if w["phase"] == "Morning":
+        if w.get("ruleset", 1) >= 2:
+            rng = random.Random(2718289 + w["tick"])
         w["weather"] = rng.choice(("Clear", "Clear", "Cloudy", "Windy", "Rain", "Storm",
                                    "Snow" if season == 3 else "Rain"))
         if w["weather"] in ("Snow", "Storm"):
@@ -438,6 +503,7 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     w = world
     # Boundary flags let old turns replay with their original rules and wording.
     employment = employment or "employment" in w
+    new_rules = w.get("ruleset", 1) >= 2
     by_id = {p["id"]: p for p in people}
     if set(by_id) != set(decisions):
         raise ValueError("Expected one decision per person")
@@ -481,7 +547,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         partner = by_id.get(target[0] if action == "seek" else target)
         if audit is not None:
             original = _ledger(w, p, partner)
-        counts[action] = counts.get(action, 0) + 1
+        if action == "steal" or (action == "harvest" and not new_rules):
+            counts[action] = counts.get(action, 0) + 1
         if denial and action == "tend":
             result = denial + " No energy spent. No fallback chosen."
         elif action in naming.ACTIONS:
@@ -493,7 +560,10 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         elif action in progress.ACTIONS:
             result = progress.act(w,p,action,target,events)
         elif action in GATHER or action == "build":
+            fruit_before = w["stocks"]["Orchards"]
             result = _labor(w, p, action, target, events)
+            if new_rules and action == "harvest" and w["stocks"]["Orchards"] < fruit_before:
+                counts[action] = counts.get(action, 0) + 1
         elif action == "rest":
             gain = min(100 - p["energy"], _rest(w,p))
             p["energy"] += gain
@@ -611,5 +681,6 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         w["life"]["missed"] = hungry
         if "civ" in w:
             w["civ"]["missed"] = hungry
+    _emerge_great_person(w, people, messages, events)
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}
     return effects, events, links

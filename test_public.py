@@ -17,7 +17,8 @@ class PublicObserver(unittest.TestCase):
             build.build(out)
             self.assertEqual({p.name for p in (out/'live').iterdir()},
                              {'index.html','app.js','style.css','map.js','atlas.js',
-                              'portraits.js','mark.svg','icons.js'})
+                              'portraits.js','mark.svg','icons.js','view.js','pixels.js',
+                              'kit.js','layouts.js','actors.js'})
             for page in (out/'index.html', out/'live'/'index.html'):
                 html = page.read_text()
                 self.assertIn('aria-label="Kairo sites"', html)

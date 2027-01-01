@@ -1,14 +1,12 @@
 'use strict'
 const $ = s => document.querySelector(s), main=$('#main')
 const esc = s => String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
-const places = {
- Orchards:[15,27,18,32,'food'],Woodlands:[49,12,48,18,'wood'],Quarry:[84,19,84,24,'stone'],
- Market:[28,63,27,69,'market'],Commons:[56,42,56,47,'home'],Harbor:[81,69,80,74,'harbor']
-}
+const places = {Orchards:'food',Woodlands:'wood',Quarry:'stone',Market:'market',Commons:'home',Harbor:'harbor'}
 const tabs = {world:['world','World'],live:['pulse','Live'],people:['people','Residents'],progress:['rise','Technology'],names:['book','Names'],chronicle:['clock','Chronicle'],log:['log','Decision log']}
 const actions = {craft:'Craft',survey:'Survey',found:'Found town',develop:'Expand',tend:'Produce',migrate:'Move',rename:'Rename',propose:'Propose',support:'Support',oppose:'Oppose',study:'Research',explore:'Research',apply:'Prototype',restore:'Restore',generate:'Power',smelt:'Smelt',fabricate:'Fabricate',assemble:'Assemble',launch:'Launch',harvest:'Harvest',log:'Cut timber',mine:'Mine',fish:'Fish',rest:'Rest',build:'Build',visit:'Visit',talk:'Talk',seek:'Meet',vote:'Vote',steal:'Steal',trade:'Trade',share:'Share',arrival:'Arrival'}
 Object.assign(actions,{forage:'Forage',raise:'Raise a child',call:'Ask for food',learn:'Learn',birth:'Birth'})
 const tag = a => `<span class="tag ${esc(a)}">${esc(actions[a]||a)}</span>`
+const greatTag = p => p.great?`<span class="tag greatPerson">${esc(p.great.title)}</span>`:''
 const fmt = n => Number(n).toLocaleString('en-US')
 const signed = n => n>0?'+'+n:String(n)
 const avatar = (p,size=40) => `<img class="avatar" alt="" width="${size}" height="${size}" src="${portrait(p)}">`
@@ -31,7 +29,7 @@ const turnTotal=()=>state.total??state.people.length
 const emptyWorld='No living residents. The archive is still available.'
 const block = (ic,title,body,extra='')=>`<section class="card"><div class="heading"><h2>${icon(ic,20)}${title}</h2>${extra}</div>${body}</section>`
 const route = ()=>(location.hash.slice(1)||'world').split('/')
-let state, epoch=0, zoom=1, pageBefore, activeTab
+let state, epoch=0, pageBefore, activeTab
 async function fetchData(path,params={}){
  const res=await fetch('/api/'+path+'?'+new URLSearchParams(Object.entries(params).filter(([,v])=>v!==undefined)))
  if(!res.ok)throw Error(res.status)
@@ -85,16 +83,29 @@ function mapTarget(){
  return key==='region'||state.world.lands?.[key]?.founded!=null?key:'Alderfall'
 }
 function population(key){return state.people.filter(p=>(p.town||'Alderfall')===key)}
-function drawRegion(w){
- const points=drawAtlas($('canvas'),w)
- const html=Object.entries(w.lands).filter(([k])=>k!=='Orbit').map(([k,land],i)=>{
-  const [x,y]=points[i]
+// Labels are placed in map pixels. The view keeps them on screen.
+function regionPins(w){
+ return Object.entries(w.lands).filter(([k])=>k!=='Orbit').map(([k,land],i)=>{
+  const [x,y]=drawAtlas.pins[i]
   const known=land.founded!=null
   const title=known?label(k):land.survey?esc(land.biome):'Uncharted'
-  const attr=known?`href="${townLink(k)}"`:`href="#lands/${encodeURIComponent(k)}"`
-  return `<a class="pin ${known?'':'unfounded'}" ${attr} style="left:${x}%;top:${y}%;">${icon(known?'home':'pin',14)}${title}<span>${known?population(k).length:land.survey+'/'+land.goal}</span></a>`
+  return {x:x*5.6,y:y*3.2,cls:known?'':'unfounded',href:known?townLink(k):'#lands/'+encodeURIComponent(k),
+   html:`${icon(known?'home':'pin',14)}${title}<span>${known?population(k).length:land.survey+'/'+land.goal}</span>`}
  })
- $('#markers').innerHTML=html.join('')
+}
+function townPins(key,w){
+ const spots=key==='Orbit'?{Commons:[280,52],Market:[150,200],Harbor:[410,200]}:Layouts[w.lands?.[key]?.biome||'River'].places
+ return Object.entries(places).filter(([name])=>spots[name]).map(([name,ic])=>{
+  const [x,y,,ry]=spots[name]
+  return {x,y:ry?y-ry-10:y,toX:x,toY:y,href:`#people/${name}/${encodeURIComponent(key)}`,title:'See residents in '+label(name),
+   html:`${icon(ic,15)}${label(name)}<span>${population(key).filter(p=>p.place===name).length}</span>`}
+ })
+}
+let mapView
+function drawMap(w){
+ mapView??=new MapView($('#map'),{onZoom:(least,most)=>{$('[data-cmd="out"]').disabled=least;$('[data-cmd="in"]').disabled=most}})
+ const key=w.lands?mapTarget():'Alderfall',region=key==='region'
+ mapView.update({key,world:w,people:region?[]:population(key),deceased:state.deceased,pins:region?regionPins(w):townPins(key,w)})
 }
 function mapNav(w){
  if(!w.lands)return ''
@@ -172,6 +183,7 @@ function census(w){
  if(!life)return ''
  const critical=state.people.filter(p=>p.condition==='Critical').length
  const missed=state.people.filter(p=>p.hunger>0).length
+ const greatPeople=state.people.filter(p=>p.great).length
  return `<div class="wellbeing card">
   <div class="census">
    <b>${icon('pulse',19)} Year ${fmt(life.year)}</b>
@@ -181,6 +193,7 @@ function census(w){
    <a href="#people/critical">Critical <strong class="${critical?'down':''}">${fmt(critical)}</strong></a>
    <a href="#people/descendants">Births <strong>${fmt(life.births)}</strong></a>
    <a href="#people/memorial">Deaths <strong>${fmt(life.deaths)}</strong></a>
+   ${greatPeople?`<a href="#people/great">Great people <strong>${fmt(greatPeople)}</strong></a>`:''}
   </div>
   <details class="lifeGuide"><summary>Health &amp; family rules</summary>
    <div><p><b>Meals.</b> One ration restores 8 nutrition and, at 56 nutrition or higher, 4 health. A missed meal costs 12 nutrition and up to 12 energy. Hunger continues at zero energy. Poor nutrition reduces yields and rest. Zero health is fatal.</p>
@@ -196,6 +209,7 @@ function lifeEvents(w){
  for(const p of roster.values()){
   if(p.born&&p.born===w.tick)items.push(`<a href="${turnLink(p.id,w.tick)}">${tag('birth')} ${esc(p.name)} ↗</a>`)
   if(p.died===w.tick)items.push(`<a href="${turnLink(p.id,w.tick)}">${tag('Death')} ${esc(p.name)} · ${esc(p.cause)} ↗</a>`)
+  if(p.great?.since===w.tick)items.push(`<a href="${turnLink(p.id,w.tick)}">${greatTag(p)} ${esc(p.name)} ↗</a>`)
  }
  return `<div class="changes">${[['Year',w.life.year],['Living',livingAt(w.tick)],['Missed meals',w.life.missed],['Rations foraged',w.life.gathered],['Total births',w.life.births],['Total deaths',w.life.deaths]].map(([k,n])=>`<div><span>${k}</span>${fmt(n)}</div>`).join('')}</div>${items.length?`<div class="recordLinks">${items.join('')}</div>`:''}`
 }
@@ -217,23 +231,6 @@ function projects(w){
 function votes(w){
  const total=Object.values(w.votes).reduce((a,b)=>a+b,0)
  return block('vote','Food policy',`<div class="votes pad"><p>In force <b class="gold">${label(w.policy)}</b></p>${Object.entries(w.votes).map(([name,n])=>`<div class="row"><span>${label(name)}</span>${bar(n,total)}<b>${n}</b></div>`).join('')}<small>${total} votes · Counted at night</small></div>`)
-}
-function drawPeople(){
- let html=''
- for(const [name,[x,y,gx,gy,ic]] of Object.entries(places)){
-  if(mapTarget()==="Orbit"&&!["Commons","Market","Harbor"].includes(name))continue
-  const group=population(mapTarget()).filter(p=>p.place===name)
-  html+=`<a class="pin" href="#people/${name}/${encodeURIComponent(mapTarget())}" style="left:${x}%;top:${y}%" title="See residents in ${label(name)}">${icon(ic,15)}${label(name)}<span>${group.length}</span></a>`
-  // Offset rows along the open ground below each landmark.
-  const cols=Math.min(13,Math.ceil(Math.sqrt(group.length*1.65)))
-  group.forEach((p,i)=>{
-   const r=Math.floor(i/cols), n=Math.min(cols,group.length-r*cols)
-   const px=gx+(i%cols-(n-1)/2)*Math.min(2.85,22/cols)+Math.sin(p.id*47)*.64
-   const py=gy+r*Math.min(4.15,12/Math.ceil(group.length/cols))+Math.sin(p.id*92)*1.15
-   html+=`<a class="sprite" title="${esc(p.name)} · ${esc(p.role)}${p.condition?' · '+esc(p.condition):''}" href="#resident/${p.id}" style="left:${px}%;top:${py}%;animation-delay:-${p.id*.23}s"><img alt="${esc(p.name)}" src="${sprite(p)}"></a>`
-  })
- }
- $('#markers').innerHTML=html
 }
 function eraName(w){
  return w.civ?state.development.eras[w.civ.era]:'Agrarian'
@@ -293,17 +290,16 @@ function science(){
 function dashboard(){
  const w=state.world
  if(!$('#map')){
-  zoom=1
   main.innerHTML=`<div class="worldTop"><div id="date"></div><div id="progress"></div></div>
     <div id="mapNav"></div><div id="census"></div><div id="townJobs"></div><div id="giftNotice" aria-live="polite"></div><div class="dashboard"><div class="land">
-     <div id="map"><div id="viewport"><div id="scene"><canvas aria-label="Settlement map"></canvas><div id="markers"></div></div></div>
+     <div id="map"><div id="viewport" tabindex="0" role="region" aria-label="Settlement map. Arrow keys move, plus and minus zoom."><canvas></canvas><div id="markers"></div></div>
+      <nav class="mapPeople" aria-label="Residents on this map"></nav><div class="mapTip" hidden></div><div class="mapHint" role="status"></div>
       <div class="tools left">${btn('out','minus','Zoom out') }${btn('in','zoom','Zoom in')}</div>
       <div class="tools right">${btn('layers','layers','Toggle labels and residents') }${btn('expand','expand','Expand map')}</div>
      </div>
      <section class="card metrics"></section></div>
      <section class="card feed"><div class="heading"><h2>${icon('pulse',21)}Live decisions</h2><a class="more" href="#log">View log ${icon('arrow',16)}</a></div><a class="preview" href="#live"><b>Watch inference →</b><div id="preview">Waiting for the model…</div></a><div id="feed"></div></section>
     </div><div id="eraStrip"></div><div class="dashboard lower"></div>`
-  adjustZoom(0)
  }
  updateGiftNotice()
  const clockIcon=['Evening','Night'].includes(w.phase)?'moon':'sun'
@@ -317,25 +313,15 @@ function dashboard(){
   $('#census').innerHTML=census(w)
   $('#townJobs').innerHTML=jobReport(w,mapTarget(),$('.jobBreakdown')?.open)
   if(rulesOpen&&$('.lifeGuide'))$('.lifeGuide').open=true
-  if(mapTarget()==='region'&&w.lands)drawRegion(w)
-  else{drawVillage($('canvas'),w,mapTarget());drawPeople()}
   $('.metrics').innerHTML=metrics(w)
   $('#eraStrip').innerHTML=eraStrip(w)
   $('.lower').innerHTML=projects(w)+votes(w)
   $('#map').dataset.tick=w.tick
  }
+ drawMap(w)
  showStream()
  const feed=$('#feed')
  if(!feed.matches(':hover')&&!feed.contains(document.activeElement)&&feed.scrollTop<2||!feed.children.length)feed.innerHTML=liveRows()
-}
-function adjustZoom(n){
- zoom=Math.max(1,Math.min(3,zoom+n))
- const view=$('#viewport'), ratio=zoom/(parseFloat($('#scene').style.width||'100')/100)
- $('#scene').style.width=zoom*100+'%'
- view.scrollLeft=(view.scrollLeft+view.clientWidth/2)*ratio-view.clientWidth/2
- view.scrollTop=(view.scrollTop+view.clientHeight/2)*ratio-view.clientHeight/2
- $('[data-cmd="out"]').disabled=zoom<=1
- $('[data-cmd="in"]').disabled=zoom>=3
 }
 function expand(){
  const full=$('#map').classList.toggle('full')
@@ -351,7 +337,10 @@ function directory(){
  const memorial=scope==='memorial'
  const source=memorial?state.deceased:state.people
  const life=state.world.life
- if(!$('#residents')){
+ const great=!!state.world.great_people
+ const filtersVersion=`${!!life}/${great}`
+ if($('#residents')?.dataset.filtersVersion!==filtersVersion){
+  const search=$('.filters input')?.value||''
   main.innerHTML=`<div class="title"><h1>${memorial?'Memorial':'Residents'} <small id="count" aria-live="polite"></small></h1><div class="rosterTabs"></div></div>
    <div class="filters"><label>${icon('search')}<input type="search" placeholder="Search by name or ID" aria-label="Search by name or ID"></label>
    <select aria-label="Location" id="location"><option value="">All locations</option>${placeOptions(Object.keys(places),scope)}</select>
@@ -359,11 +348,13 @@ function directory(){
    ${!memorial&&life?`<select aria-label="Health" id="condition"><option value="">All conditions</option>
    <option value="missed" ${scope==='hunger'?'selected':''}>Missed a meal</option>${filterOptions(['Healthy','Hungry','Malnourished','Ill','Critical'],scope==='critical'?'Critical':null)}</select>`:''}
    ${life?`<select aria-label="Generation" id="generation"><option value="">All generations</option><option value="founders">Founders</option><option value="descendants" ${scope==='descendants'?'selected':''}>Born here</option></select>`:''}
-   </div><div id="residents"></div>`
+   ${great?`<select aria-label="Great people" id="great-person"><option value="">All profiles</option><option value="great" ${scope==='great'?'selected':''}>Great people</option></select>`:''}
+   </div><div id="residents" data-filters-version="${filtersVersion}"></div>`
+  $('.filters input').value=search
   $('.filters').oninput=directory
  }
  const town=$('#town'),place=$('#location'),role=$('#role')
- const health=$('#condition')?.value,generation=$('#generation')?.value
+ const health=$('#condition')?.value,generation=$('#generation')?.value,greatOnly=$('#great-person')?.value
  if(town.dataset.tick!==String(state.world.tick)){
   $('.rosterTabs').innerHTML=life||state.deceased.length?`<a href="#people" ${memorial?'':'aria-current="page"'}>Living · ${fmt(state.people.length)}</a><a href="#people/memorial" ${memorial?'aria-current="page"':''}>Memorial · ${fmt(state.deceased.length)}</a>`:''
   const towns=Object.keys(state.world.lands||{}).filter(k=>state.world.lands[k].founded!=null)
@@ -372,16 +363,18 @@ function directory(){
   role.innerHTML='<option value="">All roles</option>'+filterOptions([...new Set(source.map(p=>p.role))].sort(),role.value)
   town.dataset.tick=state.world.tick
  }
- const q=$('input').value.trim().toLowerCase()
+ const q=$('.filters input').value.trim().toLowerCase()
  const people=source.filter(p=>(!town.value||(p.town||'Alderfall')===town.value)&&(!place.value||p.place===place.value)&&(!role.value||p.role===role.value)
    &&(!health||(health==='missed'?p.hunger>0:p.condition===health))
    &&(!generation||(generation==='founders'?!p.born:!!p.born))
+   &&(!greatOnly||p.great)
    &&(String(p.id)===q.replace(/^#/,'')||[p.name,...p.former_names||[]].some(n=>n.toLowerCase().includes(q))))
    .sort((a,b)=>(memorial?b.died-a.died:0)||byName(a,b))
  $('#count').textContent=people.length===source.length?fmt(source.length):fmt(people.length)+' of '+fmt(source.length)
  const empty=source.length?'No residents match these filters.':memorial?'No deaths have been recorded.':emptyWorld
  $('#residents').innerHTML=people.map(p=>`<a class="card resident ${memorial?'memorial':''}" href="#resident/${p.id}">${avatar(p,56)}<div><b>${esc(p.name)}</b><p>${esc(p.role)} · Age ${p.age}${p.generation?' · Gen '+p.generation:''}</p><small>${icon('pin',13)} ${label(p.place)} · ${label(p.town||'Alderfall')}</small>
  ${memorial?`<p>Died turn ${fmt(p.died)} · ${esc(p.cause)}</p>`:p.condition?`<div class="row">${conditionTag(p)}<small>Health ${p.health}${p.hunger?' · Missed '+p.hunger:''}</small></div>`:''}
+ ${p.great?`<div class="row">${greatTag(p)}</div>`:''}
  </div>${icon('next')}</a>`).join('')||`<p>${empty}</p>`
 }
 
@@ -391,6 +384,7 @@ function pagination(more,before){
 function deltas(a,b){
  if(!a)return ''
  const changes=['name','age','role','condition','health','nutrition','hunger','energy','food','coins','town','place','belief','motivation'].map(k=>[k==='hunger'?'Missed in a row':k,a[k]??'—',b[k]??'—'])
+ if(a.great?.key!==b.great?.key)changes.push(['Great person',a.great?.title||'—',b.great?.title||'—'])
  if(b.children?.length!==a.children?.length&&b.children?.length){
   const names=p=>p.children?.map(id=>person(id).name).join(', ')||'None'
   changes.push(['Children',names(a),names(b)])
@@ -435,6 +429,7 @@ function profile(p){
   <div class="personal">${[['Energy',p.energy],['Food',p.food],['Coins',p.coins]].map(([name,v])=>`<div><small>${name}</small><strong>${v}</strong></div>`).join('')}</div>
   ${p.expertise?`<h3>Expertise</h3><div class="changes">${p.expertise.map((n,i)=>`<div><span>${['Welfare','Industry','Knowledge'][i]}</span>${n}</div>`).join('')}</div>`:''}
   <h3>Belief</h3><p>${esc(p.belief)}</p><h3>Motivation</h3><p>${esc(p.motivation)}</p>
+  ${p.great?`<div class="greatProfile"><h3>Great person</h3>${greatTag(p)}<p>${esc(p.great.drive)}</p><a class="gold" href="${turnLink(p.id,p.great.since)}">Emerged on turn ${fmt(p.great.since)} ↗</a></div>`:''}
   <h3>Relationships · ${ties.length}</h3><div class="ties">${ties.map(([id,v])=>`<div class="row">${avatar(person(id),24)}${link(id)}<b class="${v<0?'down':''}">${signed(v)}</b></div>`).join('')}</div>
   <a class="more" href="#log/person/${p.id}">All model calls ${icon('arrow',16)}</a></div>`
 }
@@ -651,6 +646,8 @@ async function render(){
 }
 function go(){
  pageBefore=undefined
+ mapView?.destroy()
+ mapView=null
  main.innerHTML=''
  window.scrollTo(0,0)
  document.title=home()+' · '+(tabs[route()[0]]?.[1]||'Observer')
@@ -798,8 +795,8 @@ main.addEventListener('click',e=>{
  const cmd=button.dataset.cmd
  if(cmd==='stage')$('#era'+button.dataset.id).scrollIntoView({block:'start'})
  if(cmd==='expand')expand()
- if(cmd==='layers')$('#markers').hidden=!$('#markers').hidden
- if(cmd==='in'||cmd==='out')adjustZoom(cmd==='in'?.5:-.5)
+ if(cmd==='layers')mapView?.toggle()
+ if(cmd==='in'||cmd==='out')mapView?.zoom(cmd==='in'?1.4:1/1.4)
  if(cmd==='reset'){if(location.hash==='#log')go();else location.hash='log'}
  if(cmd==='older'||cmd==='latest'){
   pageBefore=button.dataset.id

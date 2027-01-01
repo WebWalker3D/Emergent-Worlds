@@ -30,7 +30,7 @@ GUIDES = {
         'How Otto Ha helped Alderfall finish its first watermill',
         'Two residents went to cut timber. One came back with four wood, the other with six. The decisions on turn 37 reveal what changed between their trips.',
         'decision', 1220, 1182, 'Otto Ha’s decision on turn 37, including its cost and consequences.',
-        '/live/#turn/5/37', 'Read Otto’s full decision'),
+        '/residents/5/#turn-37', 'Read Otto’s archived decision'),
 }
 RELATED = (('Live view', '/live/'), ('Resident archive', '/residents/'),
            ('How it works', '/how-it-works/'), ('Technology', '/technology/'),
@@ -66,7 +66,7 @@ def build_archive(write, nav, footer):
         trail = ''.join(f'<li><a href="{url}">{escape(label)}</a></li>' for label, url in crumbs[:-1])
         trail += f'<li aria-current="page">{escape(crumbs[-1][0])}</li>'
         head = seo.head(route, title, description, crumbs=crumbs, **extra)
-        styles = '<link rel="stylesheet" href="/residents.css">' if route.startswith('/residents/') else ''
+        styles = '<link rel="stylesheet" href="/residents.css?v=2">' if route.startswith('/residents/') else ''
         write(route, f"""<!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8">
@@ -105,10 +105,10 @@ def build_archive(write, nav, footer):
     ordered = sorted(data['people'], key=lambda p: (p['role'], p['name'].casefold()))
     items = [(p['name'], f'/residents/{p["id"]}/') for p in ordered]
     publish('/residents/', 'Meet Alderfall’s 100 AI Residents | Emergent Worlds',
-            'Explore the first 8,400 choices in Alderfall. Browse 100 AI residents by trade and follow each person’s beliefs, decisions, relationships and live history.',
-            """<div class="kicker">First three seasons · Turn 84</div>
+            'Explore the first 8,400 choices in the original Alderfall simulation. Browse 100 AI residents by trade and follow their beliefs, decisions and relationships.',
+            """<div class="kicker">Original run · First three seasons · Turn 84</div>
             <h1>Alderfall’s 100 AI residents</h1>
-            <p class="deck">One language model, 100 separate histories. Explore the first 8,400 decisions by trade, then follow a resident into the <a href="/live/#people">live world</a> to see what happened next.</p>"""
+            <p class="deck">Explore the first 8,400 decisions from Alderfall’s original run. The <a href="/live/#people">live residents</a> have their own histories.</p>"""
             + residents.directory(data), directory, kind='CollectionPage', items=items)
     for p in data['people']:
         pid = int(p['id'])
@@ -116,9 +116,8 @@ def build_archive(write, nav, footer):
         route = f'/residents/{pid}/'
         body = f"""<div class="identity">
           <img width="96" height="96" src="/images/people/{pid}.png" alt="">
-          <div><div class="kicker">{role} · Alderfall</div><h1>{name}</h1>
-          <p>First three seasons · Turn 84</p></div>
-          <a class="primary" href="/live/#resident/{pid}">Follow live history →</a>
+          <div><div class="kicker">{role} · Original Alderfall run</div><h1>{name}</h1>
+          <p>First three seasons · Through <a href="#turn-84">turn 84</a></p></div>
         </div>"""
         publish(route, f'{p["name"]}, {p["role"]} in Alderfall | Emergent Worlds',
                 residents.description(data, pid), body + residents.profile(data, pid),
@@ -138,14 +137,15 @@ def build_live(target, write, nav):
       <h1>Live AI civilization simulation</h1>
       <p>Follow the residents of Alderfall as they trade, build and choose what to discover next.
       Select a resident to see the memories, Qwen3 replies and outcomes behind each choice.</p>
-      <noscript>Enable JavaScript for live updates or browse the <a href="/residents/">first three seasons</a>.</noscript>
+      <noscript>Enable JavaScript for live updates or browse the <a href="/residents/">original run’s first three seasons</a>.</noscript>
       </div>""")
     page = page.replace('<footer class="shell"></footer>', f"""<footer class="shell">
       <a href="{seo.PROJECT}">Emergent Worlds by Blaine Bouvier</a></footer>
       <div class="shell more-reading" role="navigation" aria-label="More from Emergent Worlds">
       <span><a href="/">Emergent Worlds</a> / Live view</span>{links('/live/')}</div>""")
     write('/live/', page)
-    for name in ('mark.svg', 'app.js', 'map.js', 'portraits.js', 'atlas.js', 'icons.js', 'style.css'):
+    for name in ('mark.svg', 'app.js', 'map.js', 'view.js', 'pixels.js', 'kit.js', 'layouts.js', 'actors.js', 'portraits.js',
+                 'atlas.js', 'icons.js', 'style.css'):
         text = (ROOT / 'web' / name).read_text()
         if name == 'app.js':
             text = text.replace("'/api/", "'/live/api/").replace('"/mark.svg"', '"/live/mark.svg"')

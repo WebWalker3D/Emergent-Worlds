@@ -40,10 +40,16 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         text.insert(-1, public_gifts)
     if employment:
         text.insert(-1, "Work and meal orders are drawn independently.")
+    if drive := society.great_drive(p, choices):
+        text.insert(-1, drive)
     if 'life' in world:
         text.insert(3, survival.context(world, people, p))
     text.extend(f"T{m['tick']} {m['memory']}" for m in memories)
     text += ['Available actions:'] + [f"{k}: {choices[k]}" for k in keys]
+    if world.get('ruleset', 1) >= 2:
+        text.append("Weigh this shift's food and energy against your longer-term goals. "
+                    "A goal that names someone is no obligation to meet them again. "
+                    "Consider what each available action actually changes, especially during a shortage.")
     if 'life' in world:
         text.append("Only the selected action has physical effects. Words cannot transfer supplies, "
                     "create a meal or do work. Choose based on your current situation.")
@@ -236,7 +242,7 @@ def lock_file(path):
 def main():
     lock = lock_file(store.DB.with_suffix('.lock'))
     db = store.connect()
-    store.initialize(db, society.genesis)
+    store.initialize(db, lambda: society.genesis(great_people=True, ruleset=2))
     delay = 5
     with futures.ThreadPoolExecutor(PARALLEL) as pool:
         while True:

@@ -39,16 +39,24 @@ time{font:12px ui-monospace,"Source Code Pro",monospace;white-space:nowrap}
 #map{position:relative;aspect-ratio:1.75;isolation:isolate;background:#141b20;box-shadow:0 4px 22px #0002}
 #map.full{position:fixed;z-index:5;inset:0;margin:auto;width:min(97vw,165vh);height:auto;box-shadow:0 0 0 200vw #03070ded}
 body:has(.full){overflow:hidden}
-#viewport{position:absolute;inset:0;overflow:auto;scrollbar-width:thin}
-#scene{position:relative;aspect-ratio:1.75}
-canvas,#markers{width:100%;height:100%;position:absolute;inset:0}
+#viewport{position:absolute;inset:0;overflow:hidden;touch-action:pan-x pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#viewport:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#viewport.dragging{cursor:grabbing!important}.full #viewport{touch-action:none}
+#viewport canvas{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;transition:opacity .4s}
+#map.ready #viewport canvas{opacity:1}#viewport{contain:strict}
+#map:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px #06193545;border-radius:inherit}
+#markers{position:absolute;inset:0;pointer-events:none}#markers .pin{pointer-events:auto;left:0;top:0;will-change:transform}
 .pin,.tools{position:absolute;display:flex;align-items:center;background:#0e151ded;box-shadow:0 3px 7px #0004;border:1px solid #ffffff44;color:#fff7e5;z-index:2}
-.pin{transform:translate(-50%,-50%);padding:5px 9px;gap:6px;border-radius:7px;font-weight:600;font-size:13px;white-space:nowrap;line-height:18px}
+.pin{padding:5px 9px;gap:6px;border-radius:7px;font-weight:600;font-size:13px;white-space:nowrap;line-height:18px}
 .pin svg{color:var(--gold)}.pin span{border-left:1px solid #ffffff44;color:var(--gold);padding-left:7px;margin-left:1px;font-size:12px}
 .pin:hover{background:#0a121b;border-color:#ffe3a1}
-.sprite{position:absolute;width:1.58%;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 1px #160e0a70);animation:bob 3.3s steps(2,end) infinite}
-.sprite img{display:block;width:100%}.sprite:hover,.sprite:focus-visible{scale:1.55;z-index:3;filter:drop-shadow(0 0 2px white)}
-@keyframes bob{0%,65%,100%{margin-top:0}75%,85%{margin-top:-.2%}}
+.pin.away{opacity:.82;border-style:dashed}.pin.away:hover{opacity:1}#map:not(.ready) .pin{visibility:hidden}
+.mapTip{position:absolute;left:0;top:0;z-index:3;max-width:270px;padding:8px 11px;border-radius:7px;background:#0e151df2;border:1px solid #ffffff44;box-shadow:0 5px 16px #0007;pointer-events:none;font-size:13px;line-height:1.45;color:#dfe6ea}
+.mapTip[hidden]{display:none}.mapTip b{display:block;color:#fff7e5}.mapTip small{display:block;color:var(--gold);font-size:12px;margin-bottom:3px}
+.mapHint{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);padding:9px 15px;border-radius:8px;background:#0e151de0;color:#fff7e5;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.mapHint.show{opacity:1}
+.mapPeople a{position:absolute;z-index:4;left:12px;top:12px;padding:6px 11px;border-radius:7px;background:#0e151df2;color:#fff7e5;border:1px solid var(--gold);font-size:13px}
+.mapPeople a:not(:focus){width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tools{bottom:14px;border-radius:8px;overflow:hidden}.tools.left{left:14px}.tools.right{right:14px}
 .tools button{background:none;border:0;width:36px;height:35px}.tools button+button{border-left:1px solid #ffffff33}
 .tools button:enabled:hover{background:#ffffff26}
@@ -75,6 +83,9 @@ canvas,#markers{width:100%;height:100%;position:absolute;inset:0}
 .feedRow p,.logRow p,.past p{color:#adb8c8;margin-top:5px;overflow-wrap:anywhere}
 .feedRow p{font-size:13.5px;line-height:1.53;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tag{font:600 11px/1.5 "Open Sans",system-ui,sans-serif;padding:2px 7px;border-radius:5px;color:#b5c1d5;background:#313a4b;white-space:nowrap}
+.tag.greatPerson{color:#f4d29f;background:#403326}
+.greatProfile{border-left:2px solid #9e753d;padding:0 0 0 12px;margin:18px 0}
+.greatProfile h3{margin:0 0 8px}.greatProfile p{margin:8px 0}.greatProfile>a{font-size:13px}
 .harvest,.share,.accepted{color:#93deaf;background:#213a32}
 .fish,.talk,.visit,.running{color:#8ec8f9;background:#21354a}
 .build,.log,.trade{color:#eac18b;background:#3c3024}
@@ -147,7 +158,7 @@ pre{margin:0 0 16px;padding:16px;background:#0d1118;white-space:pre-wrap;overflo
 @media(max-width:550px){
  nav a{font-size:12px;gap:4px}nav a svg{width:14px}.status{font-size:12px;gap:9px}#readonly{padding-left:9px}
  .projects{grid-template-columns:1fr}.metrics{padding:9px 0}.metric svg{width:17px}
- .pin{font-size:10px;line-height:16px}.pin span{display:none}.sprite{width:2%}
+ .pin{font-size:10px;line-height:16px}.pin span{display:none}.mapTip{max-width:200px;font-size:12px}
  .pad,.past,.logRow{padding:16px}.feedRow{padding:14px}.row{gap:7px}
  .feedRow b{font-size:13px}.feedRow time{font-size:10px}.feedRow .tag{font-size:10px;padding-inline:4px}
  .traceHead{flex-wrap:nowrap}.traceHead h1{font-size:22px}.traceHead small{font-size:11px}

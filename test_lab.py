@@ -32,6 +32,12 @@ class Experiments(unittest.TestCase):
             self.assertEqual(archive.latest(db)['tick'],4)
             with self.assertRaises(FileExistsError):
                 lab.fork(src,out,3)
+            lab.evidence(src,Path(tmp)/"evidence.jsonl",4)
+            with (Path(tmp)/"evidence.jsonl").open() as fp:
+                item=json.loads(fp.readline())
+            self.assertEqual(item["tick"],4)
+            self.assertIn(item["selected"],item["offered"])
+            self.assertNotIn(item["selected"],item["unselected"])
             lab.export(src,Path(tmp)/'stats.jsonl')
             self.assertEqual(len((Path(tmp)/'stats.jsonl').read_text().splitlines()),5)
 

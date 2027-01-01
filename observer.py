@@ -136,6 +136,10 @@ def _query(db, route, args):
     tick = number('tick')
     before = number('before', 10**13)
     if route == '/api/snapshot' and tick is not None:
+        if 'records' in args:
+            rows=list(db.execute('SELECT * FROM public_records WHERE tick<=? AND id<? ORDER BY id DESC LIMIT 21',
+                                 (tick,before)))
+            return dict(rows=[dict(r) for r in rows[:20]],more=len(rows)>20)
         if 'work' in args:
             key=args['work'][0]
             if len(key)>32 or not key.isalnum():

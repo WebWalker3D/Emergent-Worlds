@@ -73,12 +73,17 @@ function headingName(){
   logo.title=home()
  }
 }
+function sourceCard(r){
+ if(!r)return ''
+ const href=r.pid?turnLink(r.pid,r.tick):'#history/'+r.tick
+ return '<br><a class="gold" href="'+href+'">R'+r.id+' · T'+r.tick+' ↗</a> · '+esc(r.kind)+'<br>'+esc(r.text)
+}
 function nameEvent(r){
  const who=person(r.pid)
  return `<article class="logRow">
  <a href="#resident/${r.pid}">${avatar(who,42)}</a>
  <div><div class="row"><b>${esc(r.old)} → ${esc(r.new||'No name')}</b>${tag(r.status)}<small>${tr('Turn')} ${fmt(r.tick)}</small></div>
- <p class="result">${esc(r.detail)}</p>${r.honoree?'<p>In memory of '+link(r.honoree)+'</p>':''}
+ <p class="result">${esc(r.detail)}${sourceCard(r.source)}</p>${r.honoree?'<p>In memory of '+link(r.honoree)+'</p>':''}
  ${['support','oppose','failed','expired','rejected'].includes(r.status)?`<p>${esc(r.reason)}</p>`:''}
  <div class="recordLinks"><a href="${turnLink(r.pid,r.tick)}">${esc(who.name)} · Turn ${r.tick} ↗</a>
  ${r.pid!==r.proposer||r.tick!==r.origin?`<a href="${turnLink(r.proposer,r.origin)}">Proposal · Turn ${r.origin} ↗</a>`:''}
@@ -100,7 +105,7 @@ async function registry(token){
  <section class="card pad"><h2>${icon('book')} Naming rules</h2>
  <p class="guide">Each resident may choose their own name. Public changes need a majority of votes cast, with at least five supporting residents besides the proposer. Ballots stay open for up to six turns. Previous names and the original records remain searchable.</p>
  ${names?.dedications?'<h3>Named in remembrance</h3>'+Object.entries(names.dedications).map(([k,r])=>'<p><a class="gold" href="'+registryLink(k)+'">'+esc(r.name)+'</a> · '+link(r.honoree)+' · T'+r.tick+'<br>'+esc(r.reason)+'</p>').join(''):''}
- ${open.map(b=>`<div class="proposal"><b>${esc(b.old)} → ${esc(b.new)}</b><p>${esc(b.reason)}</p><div class="recordLinks"><a href="${turnLink(b.proposer,b.origin)}">Proposed by ${esc(person(b.proposer).name)} ↗</a><small>${b.yes.length} for · ${b.no.length} against · Closes turn ${b.deadline}</small></div></div>`).join('')}
+ ${open.map(b=>`<div class="proposal"><b>${esc(b.old)} → ${esc(b.new)}</b><p>${esc(b.reason)}${sourceCard(b.source)}</p><div class="recordLinks"><a href="${turnLink(b.proposer,b.origin)}">Proposed by ${esc(person(b.proposer).name)} ↗</a><small>${b.yes.length} for · ${b.no.length} against · Closes turn ${b.deadline}</small></div></div>`).join('')}
  </section><div class="title"><h2>Decisions and votes</h2></div><section class="card">${data.rows.map(nameEvent).join('')||'<p class="pad">No naming decisions recorded here yet. Existing names remain in use.</p>'}</section>
  ${pagination(data.more,data.rows.at(-1)?.id)}`
  $('#subject').onchange=e=>{location.hash=e.target.value?registryLink(e.target.value):'#names'}
@@ -761,7 +766,7 @@ async function societyPage(token,id){
  const pact=a=>link(a.pid)+' · '+esc(a.task)+' · '+esc(a.status)+' · '+a.pay+' coin · due T'+a.due
  const groups=Object.values(c.groups).map(g=>'<b>'+esc(g.name)+'</b> · '+esc(g.task)+' · '+g.coins+' coins<br>'+g.members.map(link).join(', '))
  const contracts=Object.entries(c.agreements).map(([pid,a])=>pact({...a,pid}))
- const posts=c.board.slice().reverse().map(n=>link(n.author)+' · '+label(n.town,w)+' · T'+n.tick+'<br>'+esc(n.text))
+ const posts=c.board.slice().reverse().map(n=>link(n.author)+' · '+label(n.town,w)+' · T'+n.tick+'<br>'+esc(n.text)+sourceCard(n.source))
  const scores=frame.people.filter(p=>p.reputation).map(p=>link(p.id)+' · '+Object.entries(p.reputation).map(([k,v])=>esc(k)+' '+signed(v)).join(' · '))
  main.innerHTML='<div class="title"><h1>'+tr('Society')+'</h1><a class="gold" href="#history/'+w.tick+'">Turn '+fmt(w.tick)+' ↗</a></div>'+
   '<p class="guide">Register opened T'+c.since+' · '+Object.keys(c.towns).length+' towns · '+c.outages.reduce((n,v)=>n+v,0)+' blackouts in '+c.outages.length+' shifts · '+(historical?'<a class="gold" href="#society">Return to live ↗</a>':'<a class="gold" href="#world/region">Freight map ↗</a>')+'</p>'+
@@ -836,19 +841,25 @@ async function directoryPage(token,key,t){
  const who=id=>!id?'Unowned':at===null?link(id):'<a class="gold" href="'+turnLink(id,at)+'">#'+Number(id)+'</a>'
  const rows=[], group=(title,data)=>rows.push(civicPanel(title,data))
  const entry=(id,title)=>'<a class="gold" href="'+routeTo(key,at,id)+'">'+esc(title)+' ↗</a>'
- const match=id=>!filter||String(id)===filter
+ const match=id=>!filter||filter==='all'||String(id)===filter
  const title=sections[key]||'Directory'
  const domain=key==='press'?'news':key
  if(['arts','education','legacy','communications','news'].includes(domain)){
   const catalog=Object.values(a.works?.catalog||{}).filter(b=>b.domain===domain&&match(b.id))
-  const card=b=>entry(b.id,b.title)+' · '+esc(b.kind)+'<br>'+who(b.author)+' · T'+b.tick+' · '+label(b.town,w)+'<br>'+esc(b.text)+'<br>Owner · '+who(b.owner)+(b.fee?' · Fee '+b.fee:'')+(b.price?' · Price '+b.price:'')+(b.ref?'<br>Source · '+entry(b.ref,b.ref):'')+(b.outlet?'<br>Via '+entry(b.outlet,b.outlet):'')+(b.review?'<br>Review · '+esc(b.review.text):'')
-  if(key==='legacy')group('Infrastructure dedications',Object.entries(w.names?.dedications||{}).map(([k,b])=>'<a class="gold" href="'+registryLink(k)+'">'+esc(b.name)+'</a> · T'+b.tick+'<br>In memory of '+who(b.honoree)+' · proposed by '+who(b.proposer)+'<br>'+esc(b.reason)))
+  const card=b=>entry(b.id,b.title)+' · '+esc(b.kind)+'<br>'+who(b.author)+' · T'+b.tick+' · '+label(b.town,w)+'<br>'+esc(b.text)+(b.subject_pid?'<br>About · '+who(b.subject_pid):'')+(b.sources||[]).map(sourceCard).join('')+'<br>Owner · '+who(b.owner)+(b.fee?' · Fee '+b.fee:'')+(b.price?' · Price '+b.price:'')+(b.ref?'<br>Source · '+entry(b.ref,b.ref):'')+(b.outlet?'<br>Via '+entry(b.outlet,b.outlet):'')+(b.review?'<br>Review · '+esc(b.review.text):'')
+  if(key==='legacy')group('Infrastructure dedications',Object.entries(w.names?.dedications||{}).map(([k,b])=>'<a class="gold" href="'+registryLink(k)+'">'+esc(b.name)+'</a> · T'+b.tick+'<br>In memory of '+who(b.honoree)+' · proposed by '+who(b.proposer)+'<br>'+esc(b.reason)+sourceCard(b.source)))
+  if(key==='legacy'&&a.version>=4&&(!filter||filter==='all')){
+   const data=await fetchData('snapshot',{tick:w.tick,records:1,before:route()[4]})
+   if(epoch!==token)return
+   group('Public archive',data.rows.map(sourceCard))
+   if(data.more)rows.push('<a class="more" href="'+routeTo(key,at)+'/all/'+data.rows.at(-1).id+'">Earlier public records</a>')
+  }
   group('Venues & publishers',catalog.filter(b=>b.venue).map(card))
   group(key==='press'?'Resident-authored articles':'Published works',catalog.filter(b=>!b.venue).map(card))
-  if(filter){
+  if(filter&&filter!=='all'){
    const data=await fetchData('snapshot',{tick:w.tick,work:filter,before:route()[4]})
    if(epoch!==token)return
-   group('Publication history',data.rows.map(e=>'<a class="gold" href="'+turnLink(e.author,e.tick)+'">T'+e.tick+' · '+esc(e.kind)+'</a> · '+who(e.author)+'<br>'+esc(e.text)))
+   group('Publication history',data.rows.map(e=>'<a class="gold" href="'+turnLink(e.author,e.tick)+'">T'+e.tick+' · '+esc(e.kind)+'</a> · '+who(e.author)+'<br>'+esc(e.text)+(e.sources||[]).map(sourceCard).join('')))
    if(data.more)rows.push('<a class="more" href="'+routeTo(key,at,filter)+'/'+data.rows.at(-1).sequence+'">Older records</a>')
   }
  }else if(['clubs','faith','politics','finance'].includes(key)){

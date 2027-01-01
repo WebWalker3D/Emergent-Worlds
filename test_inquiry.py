@@ -59,7 +59,7 @@ def rehearse(source):
                     d['page']=fields['page']['enum'][0]
                 if re.search(r' #'+str(pid)+r', age ',payload['messages'][1]['content']):
                     opts=payload['options']
-                    d['action']='open_'+page if 'open_'+page in opts else action
+                    d['action']='open_'+page if page and 'open_'+page in opts else action
                     assert d['action'] in opts,(action,list(opts))
                     if d['action']==action:
                         d['speech']=speech
@@ -68,8 +68,12 @@ def rehearse(source):
                 return dict(choices=[dict(message=dict(content=json.dumps(d)))]),d,None
             with patch('simulate.infer',side_effect=respond),patch('simulate.COMMUNITY',True):
                 assert simulate.turn(db,pool)
-            assert choice==[action]
+            if page:
+                assert choice==[action]
             return next(p for p in archive.residents(db,archive.latest(db)['tick']) if p['id']==pid)
+        if w.get('agency',{}).get('version',0)<4:
+            step('', 'rest')
+            observed.clear()
         p=step('history','r_death')
         assert 'Memorial register:' not in observed[0]
         while True:

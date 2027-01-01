@@ -210,13 +210,42 @@ def matrix(config, root):
                     export(source,dest/'metrics.jsonl',start)
 
 
+def evidence(path,output,start=1):
+    """Local, sensitive decision evidence. Unselected options need no invented reason."""
+    with closing(read(path)) as db, output.open('xb') as fp:
+        output.chmod(0o600)
+        end=archive.latest(db)['tick']
+        sql="""SELECT a.id,a.tick,a.pid,a.status,a.request,a.response,a.decision,
+               f.effect,f.links,l.data FROM attempts a
+               LEFT JOIN frames f ON f.tick=a.tick AND f.pid=a.pid AND f.attempt=a.id
+               LEFT JOIN ledger l ON l.tick=f.tick AND l.pid=f.pid
+               WHERE a.tick BETWEEN ? AND ? ORDER BY a.tick,a.id"""
+        for r in db.execute(sql,(start,end)):
+            req=archive.unpack(r['request']) if r['request'] else {}
+            decision=archive.unpack(r['decision']) if r['decision'] else None
+            trace=archive.unpack(r['data']) if r['data'] else {}
+            raw=archive.unpack(r['response']) if r['response'] else {}
+            offered=req.get('options',{})
+            chosen=(decision or {}).get('action')
+            data=dict(attempt=r['id'],tick=r['tick'],pid=r['pid'],status=r['status'],
+                      selected=chosen,decision=decision,offered=offered,
+                      unselected=[k for k in offered if k!=chosen] if chosen else None,
+                      recall=[m['tick'] for m in req.get('memories',[])],
+                      usage=raw.get('usage') if isinstance(raw,dict) else None,
+                      resolution=trace.get('outcome','unclassified') if r['effect'] is not None else None,
+                      trace=trace,effect=r['effect'],links=archive.unpack(r['links']) if r['links'] else [])
+            fp.write((json.dumps(data,ensure_ascii=False)+'\n').encode())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action',required=True)
-    for name in ('fork','export','run'):
+    for name in ('fork','export','run','evidence'):
         sub = commands.add_parser(name)
         sub.add_argument('source',type=Path)
         sub.add_argument('output',type=Path)
+        if name=='evidence':
+            sub.add_argument('--start',type=int,default=1)
         if name=='fork':
             sub.add_argument('--tick',type=int)
     summary = commands.add_parser('report')
@@ -232,6 +261,8 @@ def main():
         return
     if args.action=='fork':
         fork(args.source,args.output,args.tick)
+    elif args.action=='evidence':
+        evidence(args.source,args.output,args.start)
     elif args.action=='export':
         export(args.source,args.output)
     else:

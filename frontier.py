@@ -125,11 +125,19 @@ def _jobs(w, site):
     return site["jobs"] if site["last_tended"] == w["tick"] + 1 else 0
 
 
-def _yield(w, site):
+def local_room(w, town, item):
+    c = w.get('community', {})
+    if c.get('version', 0) < 2 or town not in c['towns']:
+        return 0
+    reserved = sum(s['amount'] for s in c['freight'] if s['dest']==town and s['item']==item)
+    return max(0, 100 - c['towns'][town]['stock'][item] - reserved)
+
+
+def _yield(w, site, town):
     resource = site["resource"]
     limit = dict(food=w["pantry_capacity"], wood=1000, stone=1000).get(resource, 500)
     stock = w[resource] if resource in w else w["civ"][resource]
-    return max(0, min(site["output"], limit - stock))
+    return min(site["output"], max(0, limit - stock) + local_room(w, town, resource))
 
 
 def job_counts():
@@ -142,7 +150,7 @@ def production_block(w, town):
     jobs = _jobs(w, site)
     if jobs >= site["level"]:
         return "jobs", f"{town}: all {jobs}/{site['level']} jobs taken."
-    if not _yield(w, site):
+    if not _yield(w, site, town):
         return "storage", f"{town}: {site['resource']} storage full."
     bill = _bill("tend", town)
     if not progress.can(w, bill):
@@ -181,9 +189,11 @@ def options(w, people, p):
             f"Build +{_work(p)} at {town} {site['work']}/{site['required']} for {_price(bill)}{wear_note}. "
             f"Next level adds {_beds(town)} beds, 1 job, +2 rest", town)
     bill = _bill("tend", town)
-    gain = _yield(w, site)
+    gain = _yield(w, site, town)
     if gain and _jobs(w, site) < site["level"] and progress.can(w, bill):
         cost = f" with {_price(bill)}" if bill else ""
+        if local_room(w, town, site['resource']):
+            cost += ", overflow to town reserve"
         choices["tend"] = (f"Produce up to {gain} public {site['resource']} at {town}{cost} "
                            f"({site['level']} jobs per shift)", town)
 
@@ -267,13 +277,19 @@ def act(w, people, p, action, target, events):
             result += f" Reached level {site['level']}, now {site['capacity']} beds."
             events.append(f"{p['name']} completed level {site['level']} of {target}, adding {_beds(target)} beds.")
     elif action == "tend":
-        gain, jobs = _yield(w, site), _jobs(w, site)
+        gain, jobs = _yield(w, site, target), _jobs(w, site)
         if not gain or jobs >= site["level"]:
             return f"{target} has no remaining jobs or storage space. No energy spent."
         site.update(last_tended=w["tick"] + 1, jobs=jobs + 1)
         item = site["resource"]
-        (w if item in w else w["civ"])[item] += gain
-        result = f"Produced {gain} public {item} in {target}."
+        pool = w if item in w else w["civ"]
+        cap = dict(food=w["pantry_capacity"], wood=1000, stone=1000).get(item, 500)
+        shared = min(gain, max(0, cap - pool[item]))
+        pool[item] += shared
+        result = f"Produced {shared} public {item} in {target}."
+        if shared < gain:
+            w['community']['towns'][target]['stock'][item] += gain - shared
+            result += f" Stored {gain - shared} {item} locally."
     else:
         raise ValueError(f"Unknown frontier action: {action}")
     progress.pay(w, bill)

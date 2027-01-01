@@ -1,5 +1,6 @@
 """Town reserves supplement the common stores. Cargo leaves at dispatch."""
 import civic
+import frontier
 
 ACTIONS = {'stockpile','release_stock','dispatch','construct','maintain','charge','replant'}
 BUILDINGS = ('Road','Depot','Clinic','Substation','Station','School')
@@ -45,7 +46,7 @@ def options(w, people, p, out, urgent):
         return
     stock = town['stock']
     resource = w['lands'][name]['resource']
-    if stock[resource]<100 and (w if resource in w else w['civ'])[resource]:
+    if (frontier.local_room(w,name,resource) if w['community']['version']>=2 else stock[resource]<100) and (w if resource in w else w['civ'])[resource]:
         out['stockpile'] = (f"Reserve up to 8 public {resource} for {name}",resource)
     cargo = civic.choose([r for r,n in stock.items() if n],w,p)
     if cargo:
@@ -79,7 +80,8 @@ def act(w, people, p, a, target, speech, messages, events, links):
         r = target
         pool = w if r in w else w['civ']
         cap = dict(food=w['pantry_capacity'], wood=1000, stone=1000, metal=500)[r]
-        delta = (min(8,pool[r],100-stock[r]) if a=='stockpile'
+        room = frontier.local_room(w,name,r) if c['version']>=2 else 100-stock[r]
+        delta = (min(8,pool[r],room) if a=='stockpile'
                  else -max(0,min(8,stock[r],cap-pool[r])))
         if not delta:
             return failed

@@ -156,6 +156,11 @@ def finish(w,people,messages,events):
                 events.append(f"{town} elected #{winners[0]} as steward.")
             else:
                 g['steward'] = None
+            if c['version'] >= 2 and g['candidates']:
+                history = c.setdefault('elections', [])
+                history.append(dict(town=town, tick=tick, winner=g['steward'],
+                                    candidates=g['candidates'], ballots=g['ballots']))
+                del history[:-32]
             g.update(candidates=[],ballots={},next=tick+16)
         m = g['motion']
         if m and m['end']<=tick:

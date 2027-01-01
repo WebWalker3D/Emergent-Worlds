@@ -249,3 +249,26 @@ class ContinuityTests(unittest.TestCase):
             self.assertFalse(any(t['stock'].values()) or t['buildings'] or t['battery'])
         del w['community']
         self.assertEqual((w,people),original)
+
+    def test_production_reserves_inbound_space(self):
+        import frontier
+        w,people = world()
+        w['food'] = w['pantry_capacity'] - 1
+        c = w['community']
+        c['freight'].append(dict(item='food',amount=4,dest='Alderfall'))
+        stock = c['towns']['Alderfall']['stock']
+        stock['food'] = 94
+        self.assertIn('overflow',society.options(w,people,people[0])['tend'])
+        frontier.act(w,people,people[0],'tend','Alderfall',[])
+        self.assertEqual(stock['food'],96)
+        self.assertEqual(w['food'],w['pantry_capacity'])
+        self.assertNotIn('tend',society.options(w,people,people[1]))
+
+    def test_record_election_even_when_tied(self):
+        w,people = world()
+        c = w['community']
+        g = c['councils']['Alderfall']
+        g.update(candidates=[1,2],ballots={'1':1,'2':2},next=w['tick']+1)
+        settle(w,people,{})
+        self.assertIsNone(c['elections'][0]['winner'])
+        self.assertEqual(c['elections'][0]['ballots'],{'1':1,'2':2})

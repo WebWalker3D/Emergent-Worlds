@@ -66,7 +66,7 @@ def overview(db):
     people, deceased = [], []
     for r in db.execute('SELECT * FROM frames WHERE tick=? ORDER BY pid', (tick,)):
         p = resident(r)
-        if p.get('died') is None:
+        if not (p.get('died') or p.get('departed')):
             people.append(p)
     # The memorial indexes final frames, avoiding a scan of the entire archive.
     memorial = world.get('life', {}).get('memorial', {})

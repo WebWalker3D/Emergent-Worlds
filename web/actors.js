@@ -1,7 +1,7 @@
 // How residents look on the map and what their recorded action looks like.
 (() => {
   const POSES = {
-    housing:"hammer", garden:"pick", pot:"care", water:"care", cultivate:"pick", reap:"pick", hunt:"scout", adopt:"care", tame:"care", feed_animal:"care", play:"care", haul:"chop", release_animal:"stand", pickpocket:"talk", court_motion:"vote", defend:"talk", uphold:"vote", dismiss:"vote",
+    dedicate:'vote', housing:"hammer", garden:"pick", pot:"care", water:"care", cultivate:"pick", reap:"pick", hunt:"scout", adopt:"care", tame:"care", feed_animal:"care", play:"care", haul:"chop", release_animal:"stand", pickpocket:"talk", court_motion:"vote", defend:"talk", uphold:"vote", dismiss:"vote",
     harvest: 'pick', forage: 'pick', tend: 'pick', restore: 'pick', fish: 'fish', log: 'chop', mine: 'mine',
     build: 'hammer', develop: 'hammer', found: 'hammer', craft: 'hammer', apply: 'hammer', smelt: 'hammer',
     fabricate: 'hammer', assemble: 'hammer', generate: 'hammer', launch: 'hammer',

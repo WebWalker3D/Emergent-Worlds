@@ -11,7 +11,7 @@ import unicodedata
 import frontier
 import progress
 
-ACTIONS = {"rename", "propose", "support", "oppose"}
+ACTIONS = {"dedicate", "rename", "propose", "support", "oppose"}
 THRESHOLD = 5
 VOTING_SHIFTS = 6
 QUIET_SHIFTS = 112
@@ -67,6 +67,8 @@ def display(w, text):
 
 
 def _eligible(w, key):
+    if key.startswith('facility:'):
+        return False
     if key in TECHNOLOGIES:
         return TECHNOLOGIES[key] in w.get("civ", {}).get("known", {})
     if key in w.get("lands", {}):
@@ -154,6 +156,8 @@ def _record(state, proposal, pid, tick, status, reason, detail):
     rec = {k: proposal[k] for k in ("key", "old", "new", "origin", "proposer")}
     rec.update(pid=pid, tick=tick, status=status, reason=reason, detail=detail,
                yes=len(proposal["yes"]), no=len(proposal["no"]))
+    if 'honoree' in proposal:
+        rec['honoree']=proposal['honoree']
     state["records"].append(rec)
     return rec
 
@@ -176,8 +180,16 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
         if action not in ACTIONS:
             continue
         p, key = by_id[pid], bindings[pid]
+        honor = key if action=='dedicate' else None
+        if honor:
+            key,honoree,memorial_name=honor
+        elif action=='dedicate':
+            key='memorial'
         old = p["name"] if action == "rename" else labels.get(key, key)
         new = _normalize(d.get("speech") or "")
+        if honor:
+            old=labels.get(key,key.replace('facility:','').replace(':',' '))
+            new=memorial_name
         reason = (d.get("reason") or "").strip()
         ballot = action in ("support", "oppose")
         proposal = (pending.get(key) if ballot else None) or dict(
@@ -186,6 +198,13 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
         error = ""
         if not reason:
             error = "An explanation is required."
+        elif action=='dedicate':
+            if not honor or len(pending)>=MAX_PENDING or key in pending:
+                error='Choose a deceased ID and an available structure.'
+            elif new in labels.values() or new in state["retired"] or any(b["new"]==new for b in pending.values()):
+                error='That dedication is already in the register.'
+            else:
+                proposal['honoree']=honoree
         elif action == "rename" and key != f"person:{pid}":
             error = "Only a resident can change their own name."
         elif action == "propose" and (key not in labels or not _eligible(w, key)
@@ -211,7 +230,7 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
             state["cooldowns"][key] = tick + QUIET_SHIFTS
             status, detail = "accepted", f"{old} chose the name {new}. {reason}"
             events.append(detail)
-        elif action == "propose":
+        elif action in ("propose","dedicate"):
             pending[key] = proposal
             status = "proposed"
             detail = f"{p['name']} proposed renaming {old} to {new}. {reason}"
@@ -239,6 +258,11 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
             status = "accepted"
             state["retired"].append(b["old"])
             labels[key] = b["new"]
+            if 'honoree' in b:
+                state.setdefault('dedications',{})[key]=dict(honoree=b['honoree'],tick=tick,
+                    proposer=b['proposer'],reason=b['reason'],name=b['new'])
+            elif 'dedications' in state:
+                state['dedications'].pop(key,None)
         elif no >= THRESHOLD and no > yes:
             status = "rejected"
         elif tick >= b["deadline"]:
@@ -255,3 +279,49 @@ def settle(w, people, decisions, bindings, messages, events, audit=None):
         if b["proposer"] in messages:
             messages[b["proposer"]].append(detail)
     return state["records"]
+
+
+def assets(w,p):
+    """Only existing public assets can receive a dedication. IDs never change."""
+    result={k:k for k,v in w['projects'].items() if v['level']>0}
+    town=p['town']
+    buildings=w['community']['towns'].get(town,{}).get('buildings',{})
+    services=w['agency'].get('services',{}).get(town,{}).get('built',{})
+    for kind in sorted(set(buildings)|set(services)):
+        result[f'facility:{town}:{kind}']=kind.title()
+    if town in w['agency'].get('transit',{}).get('ports',{}):
+        result[f'facility:{town}:Port']='Port'
+    state=w['names']
+    return {k:v for k,v in result.items() if k not in state['pending']
+            and state['cooldowns'].get(k,0)<=w['tick']}
+
+
+def nominations(w,p):
+    if 'names' not in w:
+        return {}
+    state=w['names']
+    result={}
+    offered=assets(w,p)
+    if offered and w['life']['memorial'] and len(state['pending'])<MAX_PENDING:
+        items=', '.join(f'{i} {v}' for i,v in enumerate(offered.values(),1))
+        result['dedicate']=('Propose memorial. In speech put deceased ID then asset number. '+items,None)
+    for k,b in state['pending'].items():
+        if b.get('honoree') and p['id'] not in [b['proposer'],*b['yes'],*b['no']]:
+            info=f"{b['old']} → {b['new']} in memory of #{b['honoree']}."
+            result['support']=('Support '+info,k)
+            result['oppose']=('Oppose '+info,k)
+            break
+    return result
+
+
+def dedication(w,p,text):
+    numbers=re.fullmatch(r'#?([0-9]{1,9})[ ,:]+#?([0-9]{1,2})',text.strip())
+    if not numbers:
+        return
+    pid,index=map(int,numbers.groups())
+    name=w.get('_honorees',{}).get(str(pid))
+    choices=list(assets(w,p).items())
+    if not name or str(pid) not in w['life']['memorial'] or not 1<=index<=len(choices):
+        return
+    key,kind=choices[index-1]
+    return key,pid,name+' '+kind

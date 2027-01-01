@@ -119,6 +119,8 @@ def save(db, world, people, choices, effects, events, links, audit=None):
         if not tick:
             aid, action = None, 'arrival'
             memory = effect = f"I settled in {p['place']} as a {p['role'].lower()}. {p['motivation']}"
+        elif p.get('arrived') == tick:
+            aid, action, memory, effect = None, 'immigration', effects[pid], effects[pid]
         elif p.get('born') == tick:
             # A newborn starts with a memory and first state, before any model call.
             aid, action = None, 'birth'
@@ -142,7 +144,7 @@ def residents(db, tick, *, include_dead=False):
     """Return the next turn's actors, or all frames saved at this boundary."""
     rows = db.execute("SELECT state FROM frames WHERE tick=? ORDER BY pid", (tick,))
     people = (unpack(row[0]) for row in rows)
-    return [p for p in people if include_dead or p.get('died') is None]
+    return [p for p in people if include_dead or not (p.get('died') or p.get('departed'))]
 
 
 def recall(db, tick, pid):
@@ -166,3 +168,23 @@ def recall(db, tick, pid):
             selected.append(db.execute('''SELECT tick,memory FROM frames WHERE pid=? AND tick<=?
                                           ORDER BY tick DESC LIMIT 1''', (pid, remote)).fetchone())
     return [{'tick': r['tick'], 'memory': r['memory'][:300]} for r in selected]
+
+
+def honor_roll(db,w,decisions=None):
+    """Bound prompt retrieval separately from exact lookup of nominations."""
+    if w.get('agency',{}).get('version',0)<4:
+        return
+    memorial=w['life']['memorial']
+    if decisions is None:
+        ids=list(memorial)
+        offset=(w['tick']//4)*6%max(1,len(ids))
+        ids=(ids[offset:]+ids[:offset])[:6]
+    else:
+        ids={d.get('speech','').strip().lstrip('#').replace(':',' ').replace(',',' ').split(' ')[0]
+             for d in decisions.values() if d['action']=='dedicate'}
+    index=w.setdefault('_honorees',{})
+    for key in ids:
+        if key in memorial and key not in index:
+            r=db.execute('SELECT state FROM frames WHERE tick=? AND pid=?',(memorial[key],int(key))).fetchone()
+            if r:
+                index[key]=unpack(r[0])['name']

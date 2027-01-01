@@ -32,7 +32,9 @@ def _verify_frames(db, tick, people, decisions, attempts, effects, links, strict
         row = frames[pid]
         if p != store.unpack(row['state']):
             raise ValueError(f'Turn {tick} state mismatch for resident {pid}')
-        if p.get('born') == tick:
+        if p.get('arrived') == tick:
+            action, memory = 'immigration', effects[pid]
+        elif p.get('born') == tick:
             action, memory = 'birth', effects[pid]
         else:
             d = decisions[pid]
@@ -59,6 +61,7 @@ def verify(db, start=1, backfill=False):
         decisions, attempts = _decisions(db, tick, people)
         audit = {}
         activating = 'life' not in prior and 'life' in expected
+        store.honor_roll(db,prior,decisions)
         effects, events, links = society.resolve(
             prior, people, decisions, audit, enable='civ' in expected,
             registry='names' in expected, expansion='lands' in expected, survival=activating,
@@ -72,6 +75,9 @@ def verify(db, start=1, backfill=False):
             gifts.announce(db, prior, events)
         gifts.remember(receipts, effects)
         store.apply_population_change(db, prior, events)
+        if 'foreign' in prior and prior.get('agency',{}).get('version',0)>=4:
+            import migration
+            migration.settle(db,prior,people,effects,events,audit)
         if prior != expected:
             raise ValueError(f'Turn {tick} does not reproduce the saved world')
         if json.loads(saved['events']) != events:

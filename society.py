@@ -542,6 +542,9 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         if act not in available:
             raise ValueError(f"Invalid action {act!r} for {pid}")
         bindings[pid] = available[act][1]
+        if act=='dedicate':
+            nomination=naming.dedication(w,p,decisions[pid].get('speech',''))
+            bindings[pid]=nomination or None
         if employment and act == "tend":
             fallback = decisions[pid].get("fallback", "")
             if fallback != "" and (fallback not in FALLBACKS or fallback not in available):
@@ -653,6 +656,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             audit[pid] = dict(rank=rank, seed=930001+w["tick"], target=target,
                               changes={k: [v, settled[k]] for k, v in original.items()
                                        if v != settled[k]})
+            if action=="dedicate" and target:
+                audit[pid]["target"]=list(target)
             if agency.handles(action):
                 audit[pid]['outcome']='blocked' if result.startswith('Blocked:') else 'settled'
             if pid in alternatives:
@@ -758,6 +763,7 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
         ecology.finish(w,people,messages)
     if 'foreign' in w:
         civic.diplomacy.receive(w,incoming or [],events)
+    w.pop('_honorees',None)
     agency.finish(w,people,messages,events,version)
     if link and 'foreign' not in w:
         civic.diplomacy.register(w,link['name'],link['neighbors'])

@@ -5,11 +5,11 @@ const places = {Orchards:'food',Woodlands:'wood',Quarry:'stone',Market:'market',
 const tabs = {world:['world','World'],history:['clock','Archive'],live:['pulse','Live'],people:['people','Residents'],progress:['rise','Technology'],names:['book','Names'],chronicle:['clock','Chronicle'],log:['log','Decision log']}
 const actions = {craft:'Craft',survey:'Survey',found:'Found town',develop:'Expand',tend:'Produce',migrate:'Move',rename:'Rename',propose:'Propose',support:'Support',oppose:'Oppose',study:'Research',explore:'Research',apply:'Prototype',restore:'Restore',generate:'Power',smelt:'Smelt',fabricate:'Fabricate',assemble:'Assemble',launch:'Launch',harvest:'Harvest',log:'Cut timber',mine:'Mine',fish:'Fish',rest:'Rest',build:'Build',visit:'Visit',talk:'Talk',seek:'Meet',vote:'Vote',steal:'Steal',trade:'Trade',share:'Share',arrival:'Arrival'}
 Object.assign(actions,{garden:'Plant garden',pot:'Pot houseplant',water:'Water houseplant',cultivate:'Tend garden',reap:'Gather vegetables',hunt:'Hunt hare',adopt:'Adopt dog',tame:'Tame horse',feed_animal:'Feed animal',play:'Play with dog',haul:'Haul timber',release_animal:'Release animal'})
-Object.assign(actions,{housing:'Build housing',forage:'Forage',raise:'Raise a child',call:'Ask for food',learn:'Learn',birth:'Birth'})
+Object.assign(actions,{dedicate:'Propose a memorial name',immigration:'Immigration',housing:'Build housing',forage:'Forage',raise:'Raise a child',call:'Ask for food',learn:'Learn',birth:'Birth'})
 // Spanish labels adapted from sentarou. Keep simulation keys and user names intact.
 const spanishActions = {craft:'Elaborar',survey:'Explorar',found:'Fundar pueblo',develop:'Ampliar',tend:'Producir',migrate:'Mudarse',rename:'Renombrar',propose:'Proponer',support:'Apoyar',oppose:'Oponerse',study:'Investigar',explore:'Investigar',apply:'Prototipar',restore:'Restaurar',generate:'Generar electricidad',smelt:'Fundir',fabricate:'Fabricar',assemble:'Ensamblar',launch:'Lanzar',harvest:'Cosechar',log:'Talar',mine:'Extraer',fish:'Pescar',rest:'Descansar',build:'Construir',visit:'Visitar',talk:'Conversar',seek:'Reunirse',vote:'Votar',steal:'Robar',trade:'Comerciar',share:'Compartir',arrival:'Llegada'}
 Object.assign(spanishActions,{garden:'Plantar huerto',pot:'Plantar en maceta',water:'Regar planta',cultivate:'Cuidar huerto',reap:'Recoger verduras',hunt:'Cazar liebre',adopt:'Adoptar perro',tame:'Domar caballo',feed_animal:'Alimentar animal',play:'Jugar con perro',haul:'Transportar madera',release_animal:'Liberar animal'})
-Object.assign(spanishActions,{housing:'Construir viviendas',pickpocket:'Robar moneda',court_motion:'Proponer tribunal',defend:'Defenderse',uphold:'Confirmar',dismiss:'Desestimar',forage:'Recolectar',raise:'Criar un hijo',call:'Pedir comida',learn:'Aprender',birth:'Nacimiento'})
+Object.assign(spanishActions,{dedicate:'Proponer nombre conmemorativo',immigration:'Inmigración',housing:'Construir viviendas',pickpocket:'Robar moneda',court_motion:'Proponer tribunal',defend:'Defenderse',uphold:'Confirmar',dismiss:'Desestimar',forage:'Recolectar',raise:'Criar un hijo',call:'Pedir comida',learn:'Aprender',birth:'Nacimiento'})
 const spanishLabels = {
  Orchards:'Huertos',Woodlands:'Bosques',Quarry:'Cantera',Market:'Mercado',Commons:'Plaza',Harbor:'Puerto',Orbit:'Órbita',
  Morning:'Mañana',Afternoon:'Tarde',Evening:'Atardecer',Night:'Noche',
@@ -78,7 +78,7 @@ function nameEvent(r){
  return `<article class="logRow">
  <a href="#resident/${r.pid}">${avatar(who,42)}</a>
  <div><div class="row"><b>${esc(r.old)} → ${esc(r.new||'No name')}</b>${tag(r.status)}<small>${tr('Turn')} ${fmt(r.tick)}</small></div>
- <p class="result">${esc(r.detail)}</p>
+ <p class="result">${esc(r.detail)}</p>${r.honoree?'<p>In memory of '+link(r.honoree)+'</p>':''}
  ${['support','oppose','failed','expired','rejected'].includes(r.status)?`<p>${esc(r.reason)}</p>`:''}
  <div class="recordLinks"><a href="${turnLink(r.pid,r.tick)}">${esc(who.name)} · Turn ${r.tick} ↗</a>
  ${r.pid!==r.proposer||r.tick!==r.origin?`<a href="${turnLink(r.proposer,r.origin)}">Proposal · Turn ${r.origin} ↗</a>`:''}
@@ -99,6 +99,7 @@ async function registry(token){
  <optgroup label="Residents">${residents.map(p=>choice('person:'+p.id,p.name,p.original_name)).join('')}</optgroup></select></div>
  <section class="card pad"><h2>${icon('book')} Naming rules</h2>
  <p class="guide">Each resident may choose their own name. Public changes need a majority of votes cast, with at least five supporting residents besides the proposer. Ballots stay open for up to six turns. Previous names and the original records remain searchable.</p>
+ ${names?.dedications?'<h3>Named in remembrance</h3>'+Object.entries(names.dedications).map(([k,r])=>'<p><a class="gold" href="'+registryLink(k)+'">'+esc(r.name)+'</a> · '+link(r.honoree)+' · T'+r.tick+'<br>'+esc(r.reason)+'</p>').join(''):''}
  ${open.map(b=>`<div class="proposal"><b>${esc(b.old)} → ${esc(b.new)}</b><p>${esc(b.reason)}</p><div class="recordLinks"><a href="${turnLink(b.proposer,b.origin)}">Proposed by ${esc(person(b.proposer).name)} ↗</a><small>${b.yes.length} for · ${b.no.length} against · Closes turn ${b.deadline}</small></div></div>`).join('')}
  </section><div class="title"><h2>Decisions and votes</h2></div><section class="card">${data.rows.map(nameEvent).join('')||'<p class="pad">No naming decisions recorded here yet. Existing names remain in use.</p>'}</section>
  ${pagination(data.more,data.rows.at(-1)?.id)}`
@@ -447,6 +448,10 @@ function healthProfile(p){
   ${p.parent!=null?`<p>Parent · ${link(p.parent)}</p>`:''}
   <p>Children · ${p.children?.length?p.children.map(link).join(', '):'None'}</p></div>`
 }
+function facility(w,town,k){
+ const id='facility:'+town+':'+k
+ return w.names?.dedications?.[id]?'<a class="gold" href="'+registryLink(id)+'">'+esc(publicName(id,w))+'</a>':esc(k)
+}
 function household(p){
  const rows=[]
  if(p.garden)rows.push('Garden · '+(p.garden.grown?'ready to harvest':'needs tending')+' by T'+p.garden.until)
@@ -774,7 +779,7 @@ function civicExtras(c,w,people,link){
  const shops=Object.entries(c.shops).map(([id,s])=>esc(s.name)+' · '+label(s.town)+' · '+link(id)+' · '+s.shifts+' shifts · '+s.wage+' coin payroll')
  const debts=Object.entries(c.loans).map(([id,l])=>link(id)+' owes '+l.due_amount+' to '+(l.owner?link(l.owner):'treasury')+' by T'+l.due)
  const freight=s=>'<a class="gold" href="'+turnLink(s.carrier,s.start)+'">Dispatch ↗</a> · '+link(s.carrier)+' · '+label(s.origin)+' → '+label(s.dest)+' · '+s.amount+' '+esc(s.item)+' · '+esc(s.mode)+' · T'+s.start+'–'+(s.delivered||s.arrival)
- const towns=Object.entries(c.towns).map(([name,t])=>'<b>'+label(name)+'</b> · '+people.filter(p=>p.town===name).length+' residents · level '+w.lands[name].level+' · founded T'+w.lands[name].founded+'<br>'+t.forest+'% forest · '+t.battery+' backup<br>'+Object.entries(t.stock).map(([r,v])=>esc(r)+' '+v).join(' · ')+'<br>'+Object.entries(t.buildings).map(([b,x])=>esc(b)+' '+x.condition+'% · '+link(x.builder)).join('<br>'))
+ const towns=Object.entries(c.towns).map(([name,t])=>'<b>'+label(name)+'</b> · '+people.filter(p=>p.town===name).length+' residents · level '+w.lands[name].level+' · founded T'+w.lands[name].founded+'<br>'+t.forest+'% forest · '+t.battery+' backup<br>'+Object.entries(t.stock).map(([r,v])=>esc(r)+' '+v).join(' · ')+'<br>'+Object.entries(t.buildings).map(([b,x])=>facility(w,name,b)+' '+x.condition+'% · '+link(x.builder)).join('<br>'))
  const laws=Object.entries(c.councils).map(([name,g])=>'<b>'+label(name)+'</b> · '+g.funds+' coins · '+(g.steward?link(g.steward):'vacant')+' · election T'+g.next+'<br>Candidates · '+(g.candidates.map(link).join(', ')||'none')+' · '+Object.keys(g.ballots).length+' ballots'+'<br>'+['autonomy','grid_pay','conservation','open_trade','court'].filter(k=>g[k]).join(', ')+(g.motion?'<br>Motion: '+esc(g.motion.policy)+' → '+g.motion.value+' until T'+g.motion.end:''))
  const hearing=(id,r)=>{
   const votes=Object.values(r.votes||{})
@@ -802,6 +807,12 @@ function directoryLinks(t,selected=''){
 }
 function personalLinks(p){
  const list=[]
+ for(const [k,r] of Object.entries(state.world.names?.dedications||{})){
+  if(r.honoree===p.id)list.push('Remembered by <a class="gold" href="'+registryLink(k)+'">'+esc(r.name)+'</a> · T'+r.tick)
+ }
+ if(p.passport)list.push('Origin · '+esc(p.passport)+' · Citizenship · '+esc(p.citizenship))
+ if(p.unsheltered)list.push('Unsheltered since T'+p.unsheltered)
+ if(p.vacation)list.push('Holiday through T'+p.vacation)
  if(p.partner)list.push(esc(p.union_status)+' · '+link(p.partner))
  if(p.adoptive_parent)list.push('Adoptive parent · '+link(p.adoptive_parent))
  for(const [key,name] of [['friends','Friends'],['best','Best friends'],['adopted_children','Adopted children']]){
@@ -813,7 +824,7 @@ function personalLinks(p){
  }
  if(p.house)list.push('<a class="gold" href="'+routeTo('homes',null,p.house)+'">Home · '+esc(p.house)+'</a>')
  if(p.practice)list.push('Practice · '+esc(p.practice))
- if(p.techniques)list.push('Techniques · '+esc(Object.keys(p.techniques).join(', ')))
+ if(p.techniques)list.push('Techniques · '+esc(p.techniques.join(', ')))
  return list.length?'<h3>Community ties</h3><p>'+list.join('<br>')+'</p>':''
 }
 async function directoryPage(token,key,t){
@@ -830,7 +841,8 @@ async function directoryPage(token,key,t){
  const domain=key==='press'?'news':key
  if(['arts','education','legacy','communications','news'].includes(domain)){
   const catalog=Object.values(a.works?.catalog||{}).filter(b=>b.domain===domain&&match(b.id))
-  const card=b=>entry(b.id,b.title)+' · '+esc(b.kind)+'<br>'+who(b.author)+' · T'+b.tick+' · '+label(b.town,w)+'<br>'+esc(b.text)+(b.outlet?'<br>Via '+entry(b.outlet,b.outlet):'')+(b.review?'<br>Review · '+esc(b.review.text):'')
+  const card=b=>entry(b.id,b.title)+' · '+esc(b.kind)+'<br>'+who(b.author)+' · T'+b.tick+' · '+label(b.town,w)+'<br>'+esc(b.text)+'<br>Owner · '+who(b.owner)+(b.fee?' · Fee '+b.fee:'')+(b.price?' · Price '+b.price:'')+(b.ref?'<br>Source · '+entry(b.ref,b.ref):'')+(b.outlet?'<br>Via '+entry(b.outlet,b.outlet):'')+(b.review?'<br>Review · '+esc(b.review.text):'')
+  if(key==='legacy')group('Infrastructure dedications',Object.entries(w.names?.dedications||{}).map(([k,b])=>'<a class="gold" href="'+registryLink(k)+'">'+esc(b.name)+'</a> · T'+b.tick+'<br>In memory of '+who(b.honoree)+' · proposed by '+who(b.proposer)+'<br>'+esc(b.reason)))
   group('Venues & publishers',catalog.filter(b=>b.venue).map(card))
   group(key==='press'?'Resident-authored articles':'Published works',catalog.filter(b=>!b.venue).map(card))
   if(filter){
@@ -842,20 +854,26 @@ async function directoryPage(token,key,t){
  }else if(['clubs','faith','politics','finance'].includes(key)){
   group('Institutions',Object.entries(u.groups||{}).filter(([id,g])=>g.domain===key&&match(id)).map(([id,g])=>entry(id,g.name)+' · '+esc(g.kind)+' · '+label(g.town,w)+'<br>Founded T'+g.since+' by '+who(g.founder)+'<br>'+esc(g.purpose)+'<br>'+esc(g.rules)+'<br>Leader · '+who(g.leader)+'<br>'+g.coins+' coins · '+g.food+' rations<br>'+g.members.map(who).join(', ')))
   group('Activity',(u.recent||[]).slice().reverse().filter(e=>filter?e.group===filter:u.groups?.[e.group]?.domain===key).map(e=>'T'+e.tick+' · '+who(e.actor)+'<br>'+esc(e.detail)))
+  if(key==='finance'){
+   group('Credit & payroll',Object.entries(u.groups||{}).filter(([id,g])=>g.domain==='finance'&&match(id)).map(([id,g])=>entry(id,g.name)+' · '+Object.keys(g.debts||{}).length+' debts · '+Object.keys(g.shares||{}).length+' shareholders · '+Object.keys(g.quotes||{}).length+' note offers'+(g.wage?'<br>Wage offer · '+g.wage:'')+(g.floor?'<br>Wage agreement in effect':'')))
+  }
   if(key==='politics'){
    group('Referendums',Object.entries(u.polls||{}).map(([name,b])=>label(name,w)+' · '+esc(b.policy)+' · T'+b.end+'<br>'+esc(b.statement)))
    group('Town decisions',Object.entries(u.laws||{}).map(([name,b])=>label(name,w)+' · '+Object.entries(b.adopted||{}).map(([k,tick])=>esc(k)+' '+esc(b[k])+' T'+tick).join(' · ')))
   }
  }else if(key==='events'){
+  group('Team competitions',[...Object.values(h.meets||{}),...(h.results||[])].map(m=>esc(m.name)+' · '+label(m.town,w)+' · T'+m.end+'<br>Red '+m.red+' · Blue '+m.blue+' · '+esc(m.outcome||'In progress')))
   group('Gatherings',Object.values(u.meetings||{}).map(m=>esc(m.name)+' · T'+m.start+'–'+m.end+'<br>'+label(m.town,w)+' · '+who(m.host)+'<br>'+m.attendees.length+' participants · '+m.spectators.length+' spectators'))
   group('Recorded events',(u.recent||[]).filter(e=>e.meeting).map(e=>'T'+e.tick+' · '+esc(e.detail)))
  }else if(key==='homes'){
+  group('Housing requests',Object.entries(h.requests||{}).map(([pid,town])=>who(pid)+' · '+label(town,w)))
+  group('Family reunions',Object.values(h.circles||{}).map(c=>who(c.host)+' · '+label(c.town,w)+' · T'+c.end+'<br>'+c.attendance.map(who).join(', ')))
   group('Homes',Object.entries(h.homes||{}).filter(([id])=>match(id)).map(([id,b])=>entry(id,b.plot)+' · '+label(b.town,w)+'<br>Title · '+who(b.owner)+' · '+b.condition+'%<br>'+b.occupants.map(who).join(', ')+'<br>'+esc(b.features?.join(', '))))
   group('Collections',Object.values(h.items||{}).map(b=>esc(b.name)+' · '+who(b.owner)+'<br>Created by '+who(b.creator)+' · T'+b.created))
   group('Shared history',(h.stories||[]).slice().reverse().map(e=>'T'+e.tick+' · '+esc(e.detail)))
  }else if(key==='care'){
   group('Practitioners',frame.people.filter(p=>p.practice).map(p=>who(p.id)+' · '+esc(p.practice)+' · '+label(p.town,w)))
-  group('Public facilities',Object.entries(a.services||{}).flatMap(([name,x])=>Object.entries(x.built||{}).map(([k,b])=>label(name,w)+' · '+esc(k)+' · '+who(b.builder)+' · T'+b.tick)))
+  group('Public facilities',Object.entries(a.services||{}).flatMap(([name,x])=>Object.entries(x.built||{}).map(([k,b])=>label(name,w)+' · '+facility(w,name,k)+' · '+who(b.builder)+' · T'+b.tick)))
   group('Environment',Object.entries(a.services||{}).map(([name,x])=>label(name,w)+' · water '+(x.water||0)+' · waste '+(x.waste||0)+' · fire '+(x.fire||0)))
   group('Animals',frame.people.filter(p=>p.animal&&match(p.animal.id)).map(p=>entry(p.animal.id,p.animal.name||p.animal.species)+' · '+who(p.id)+'<br>'+household(p)))
  }else if(key==='law'){
@@ -866,8 +884,9 @@ async function directoryPage(token,key,t){
   group('Journeys',Object.values(r.passengers||{}).map(leg))
   group('Arrivals',(r.recent||[]).slice().reverse().map(leg))
   group('Passenger lines',Object.values(r.lines||{}).map(b=>label(b.origin,w)+' ↔ '+label(b.dest,w)+' · '+who(b.owner)+' · '+b.condition+'%'))
-  group('Ports',Object.entries(r.ports||{}).map(([town,b])=>label(town,w)+' · '+who(b.owner)+' · '+b.condition+'%'))
+  group('Ports',Object.entries(r.ports||{}).map(([town,b])=>label(town,w)+' · '+facility(w,town,'Port')+' · '+who(b.owner)+' · '+b.condition+'%'))
  }else if(key==='abroad'){
+  group('Citizenship',frame.people.filter(p=>p.passport).map(p=>who(p.id)+' · '+esc(p.passport)+' · '+esc(p.citizenship)))
   group('Foreign missions',Object.entries(w.foreign?.relations||{}).map(([country,b])=>esc(country)+' · '+esc(b.status||'independent')+' · '+esc(b.language)+(b.dispute?'<br>Dispute pending':'')))
  }
  const live=routeTo(key,null,filter)

@@ -271,7 +271,8 @@ def act(w, people, p, action, target, events):
         result = f"Founded {target} and moved there. Space for {site['capacity']} residents."
         events.append(f"{p['name']} founded {target}, a new {site['biome'].lower()} settlement.")
     elif action == "migrate":
-        if sum(q["town"] == target for q in people) >= site["capacity"]:
+        held=w.get('foreign',{}).get('travel',{}).get('held',{})
+        if sum(q["town"] == target for q in people)+list(held.values()).count(target) >= site["capacity"]:
             return f"{target} filled up. Stayed in {p['town']} without spending resources."
         result = f"Moved from {p['town']} to {target}."
         p.update(town=target, place="Commons")

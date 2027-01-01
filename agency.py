@@ -1,5 +1,6 @@
 """Prospective menu rules. Navigation is a recorded inference, never a settled shift."""
 import re
+import naming
 
 import civic
 import ecology
@@ -8,7 +9,7 @@ import households, unions, works, wellbeing, hearings
 
 import transit, foreign
 
-VERSION = 3
+VERSION = 4
 MODULES = {2:(households,unions,works,wellbeing,hearings,transit),3:(foreign,)}
 LEGACY = {'commerce':civic.commerce,'community':civic.associations,'government':civic.council,
           'infrastructure':civic.districts,'international':civic.diplomacy,'culture':civic.culture}
@@ -28,6 +29,8 @@ def domains(w,p):
         return []
     names = ['general','goals','identity','journal']
     if p['age']>=18:
+        if w['agency']['version']>=4:
+            names.append('honors')
         names.extend(['work','research','nature',*LEGACY])
         if 'foreign' not in w:
             names.remove('international')
@@ -82,6 +85,8 @@ def menu(w,people,p,base):
     if name in ('work','research'):
         subset = ('study','explore','apply','survey','craft','prototype','launch','assemble','fabricate')
         out.update((k,v) for k,v in base.items() if (k in subset)==(name=='research'))
+    elif name=='honors':
+        out.update(naming.nominations(w,p))
     elif name=='nature':
         out.update(ecology.options(w,p,full=True))
     elif name in LEGACY:
@@ -99,6 +104,8 @@ def menu(w,people,p,base):
 def context(w,p):
     name=p.get('domain','general')
     text=[]
+    if name=='honors':
+        text.append('Memorial register: '+', '.join('#'+k+' '+v for k,v in w.get('_honorees',{}).items()))
     offer=w['agency'].get('households',{}).get('offers',{}).get(str(p['id']))
     if offer:
         text.append(f"Invitation from #{offer['sender']}. Open relationships or family before T{offer['until']}.")

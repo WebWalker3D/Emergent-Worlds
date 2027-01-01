@@ -35,6 +35,6 @@ def snapshot(db,tick):
     people = []
     for r in db.execute('SELECT state,action,effect FROM frames WHERE tick=? ORDER BY pid',(tick,)):
         p = archive.unpack(r['state'])
-        if p.get('died') is None:
+        if not (p.get('died') or p.get('departed')):
             people.append(dict(p,action=r['action'],effect=r['effect']))
     return dict(world=w,people=people,events=json.loads(row['events']))

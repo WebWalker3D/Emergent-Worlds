@@ -91,7 +91,7 @@ def enqueue(db, request_id, resource, amount, pid=None):
         if pid is not None:
             from archive import unpack
             frame = db.execute("SELECT state FROM frames WHERE tick=? AND pid=?", (tick, pid)).fetchone()
-            if not frame or unpack(frame[0]).get("died"):
+            if not frame or unpack(frame[0]).get("died") or unpack(frame[0]).get("departed"):
                 raise ValueError("Choose a living resident.")
         db.execute("""
             INSERT INTO gifts(request_id, resource, amount, pid, requested_tick)

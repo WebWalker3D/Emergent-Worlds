@@ -126,7 +126,9 @@ def population_limit(w):
 def _vacancy(w, people, p):
     town = p.get("town", "Alderfall")
     capacity = w.get("lands", {}).get(town, {}).get("capacity", TARGET)
-    return (len(people) < population_limit(w)
+    held=w.get('foreign',{}).get('travel',{}).get('held',{})
+    capacity-=list(held.values()).count(town)
+    return (len(people)+len(held) < population_limit(w)
             and sum(q.get("town", "Alderfall") == town for q in people) < capacity)
 
 

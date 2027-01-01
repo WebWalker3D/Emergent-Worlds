@@ -290,13 +290,14 @@ def turn(db, pool, incoming=None, link=None):
         raise RuntimeError('Linked archive. Continue with worlds.py to preserve incoming dispatches.')
     people = store.residents(db, world['tick'])
     tick = world['tick'] + 1
-    if not people:
+    if not people and not any(d['kind']=='m_return' for d in (incoming or [])):
         # Keep the archive and observer available without inventing more turns.
         with db:
             heartbeat(db, 'No living residents · history preserved')
             broadcast(db, tick, {}, {}, 0)
         return None
     activating = 'life' not in world
+    store.honor_roll(db,world)
     received = {}
     for receipt in gifts.at_turn(db, world['tick']):
         if receipt['pid'] is None and receipt['applied']:
@@ -380,6 +381,7 @@ def turn(db, pool, incoming=None, link=None):
     if len(choices) != len(people):
         return False
     audit = {}
+    store.honor_roll(db,world,{i:d for i,(_,d) in choices.items()})
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
         enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True, version=agency.VERSION, link=link)
@@ -395,10 +397,13 @@ def turn(db, pool, incoming=None, link=None):
                     gifts.announce(db, world, events)
                 gifts.remember(receipts, effects)
                 store.apply_population_change(db, world, events)
+                if 'foreign' in world and world.get('agency',{}).get('version',0)>=4:
+                    import migration
+                    migration.settle(db,world,people,effects,events,audit)
                 store.save(db, world, people, choices, effects, events, links, audit)
                 pacer.record(db)
                 heartbeat(db, 'Settled')
-                broadcast(db, tick+1, {}, {}, sum(not p.get("died") for p in people))
+                broadcast(db, tick+1, {}, {}, sum(not (p.get("died") or p.get("departed")) for p in people))
                 break
             pacer.full = False
             if time.monotonic()-last_beat >= 3 or previous_mode != 'pause':

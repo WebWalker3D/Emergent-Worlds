@@ -186,3 +186,116 @@ class Institutions(unittest.TestCase):
         self.pick(3,'politics','yes')
         self.advance(9)
         self.assertIsNone(self.w['community']['councils']['Alderfall']['steward'])
+
+    def build_and_list(self,i):
+        import households
+        b = {p['id']:p for p in self.people}
+        self.w.update(wood=20,stone=20)
+        result = households.act(self.w,b,b[i],'h_build',None,{},self.messages,self.events,self.links)
+        self.assertFalse(result.startswith('Blocked:'),result)
+        plot = b[i]['titles'][0]
+        self.advance()
+        result = households.act(self.w,b,b[i],'h_list',plot,{},self.messages,self.events,self.links)
+        self.assertFalse(result.startswith('Blocked:'),result)
+        return plot
+
+    def funded_bank(self):
+        self.pick(1,'finance','bank','Mercury')
+        for i in (2,3):
+            self.pick(i,'finance','join_1')
+        for _ in range(5):
+            self.pick(1,'finance','invest')
+        self.advance()
+
+    def test_mortgage_competing_buyers_and_payoff(self):
+        original = self.total()
+        self.funded_bank()
+        plot = self.build_and_list(4)
+        self.assertNotIn('u_mortgage',self.menu(2,'finance'))
+        self.w['agency']['version'] = 4
+        target = self.menu(3,'finance')['u_mortgage'][1]
+        self.pick(2,'finance','mortgage')
+        self.run_action(3,'u_mortgage',target,blocked=True)
+        self.advance()
+        self.assertEqual(self.people[1]['titles'],[plot])
+        self.assertEqual(self.people[3]['coins'],16)
+        self.assertEqual(self.people[1]['coins'],8)
+        self.pick(2,'finance','installment')
+        self.advance()
+        self.pick(2,'finance','repay')
+        self.assertEqual(self.people[1]['coins'],3)
+        self.assertEqual(self.total(),original)
+        self.assertFalse(self.s['groups']['1']['debts'])
+
+    def test_foreclosure_existing_housing_market(self):
+        import households
+        original = self.total()
+        self.w['agency']['version'] = 4
+        self.funded_bank()
+        plot = self.build_and_list(4)
+        self.pick(2,'finance','mortgage')
+        self.advance(25)
+        self.pick(1,'finance','foreclose')
+        self.advance()
+        h = self.w['agency']['households']['homes'][plot]
+        self.assertEqual(h['price'],6)
+        b = {p['id']:p for p in self.people}
+        result = households.act(self.w,b,b[3],'h_buy',plot,{},self.messages,self.events,self.links)
+        self.assertFalse(result.startswith('Blocked:'),result)
+        self.advance()
+        self.assertEqual(self.people[2]['titles'],[plot])
+        self.assertEqual(self.people[1]['coins'],9)
+        self.assertFalse(self.s['groups']['1']['debts'])
+        self.assertEqual(self.total(),original)
+
+    def test_relief_no_money_created(self):
+        self.w['agency']['version'] = 4
+        self.funded_bank()
+        self.people[1]['coins'] = 0
+        original = self.total()
+        self.pick(2,'finance','borrow')
+        self.advance(13)
+        self.pick(2,'finance','file','I cannot pay.')
+        self.assertNotIn('u_relief',self.menu(2,'finance'))
+        self.pick(1,'finance','relief')
+        self.advance(9)
+        self.assertEqual(self.s['groups']['1']['debts']['2']['due'],2)
+        self.pick(2,'finance','repay')
+        self.assertEqual(self.total(),original)
+
+    def test_note_market_price_and_collateral(self):
+        self.w['agency']['version'] = 4
+        self.funded_bank()
+        original = self.total()
+        self.pick(2,'finance','exchange')
+        self.pick(2,'finance','exchange')
+        self.pick(2,'finance','quote','3')
+        target = self.menu(1,'finance')['u_swap'][1]
+        self.pick(3,'finance','swap')
+        self.run_action(1,'u_swap',target,blocked=True)
+        self.assertEqual(self.s['groups']['1']['notes'],{'2':1,'3':3})
+        self.pick(3,'finance','redeem')
+        self.advance()
+        self.assertEqual(self.s['groups']['1']['reserve'],1)
+        self.assertEqual(self.total(),original)
+
+    def test_collective_bargain(self):
+        self.w['agency']['version'] = 4
+        self.pick(1,'finance','company','Bread')
+        self.pick(2,'clubs','union','Workers')
+        self.pick(3,'clubs','join_2')
+        for i in (2,3):
+            self.pick(i,'finance','join_1')
+        for _ in range(4):
+            self.pick(1,'finance','invest')
+        self.pick(2,'finance','negotiate','3')
+        self.assertNotIn('u_agree',self.menu(1,'finance'))
+        self.pick(3,'finance','second')
+        self.advance()
+        self.pick(1,'finance','agree')
+        self.pick(1,'finance','contract','2',blocked=True)
+        self.pick(1,'finance','contract','3')
+        self.pick(2,'finance','job')
+        self.assertEqual(self.people[1]['coins'],13)
+        self.advance(17)
+        self.pick(1,'finance','contract','1')

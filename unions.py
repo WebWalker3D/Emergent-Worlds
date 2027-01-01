@@ -71,6 +71,12 @@ def context(w,p,domain):
             lines.append('Requested: '+g['request'])
         if domain=='finance':
             key = str(p['id'])
+            if _v4(w):
+                debt = g['debts'].get(key)
+                if debt:
+                    lines.insert(0,f"Due T{debt['end']}. Security: {debt.get('plot','none')}.")
+                if g.get('floor'):
+                    lines.insert(0,f"Wage floor {g['floor']['wage']} through T{g['floor']['end']}.")
             lines.insert(1, f"Shares {g['shares'].get(key,0)}, notes {g['notes'].get(key,0)}, "
                          f"debt {g['debts'].get(key,{}).get('due',0)}.")
     if domain=='politics' and _agenda(w,p):
@@ -177,6 +183,265 @@ def _finance(w,p,g,gid,out):
             out['u_shop'] = ('Buy 1 company ration for 1 coin',gid)
 
 
+
+def _v4(w):
+    return w['agency'].get('version',0)>=4
+
+
+def _mortgage_lot(w,p):
+    if p.get('titles') or p.get('house'):
+        return None
+    for plot,h in w['agency'].get('households',{}).get('homes',{}).items():
+        if (h['town']==p['town'] and h['price']==6 and h['owner'] and
+                h['owner']!=p['id'] and not h['dispute']):
+            return plot,h
+
+
+def _worker_union(w,p,g):
+    uid = p.get('affiliations',{}).get('clubs')
+    club = w['agency']['unions']['groups'].get(uid,{})
+    if (club.get('kind')=='union' and club['town']==g['town'] and
+            p['id'] in club['members'] and p['id']!=g['leader']):
+        return uid
+
+
+def _v4_offers(w,p,g,gid,out):
+    """Financial policy and escrow options after prospective activation only."""
+    key = str(p['id'])
+    if g['kind'] in ('company','partnership'):
+        floor = g.get('floor')
+        if floor and 'u_contract' in out:
+            out['u_contract'] = (f"Escrow one wage. Speech: {floor['wage']}–9 coins",gid)
+        uid = _worker_union(w,p,g)
+        demand = g.get('demand')
+        if not demand and uid and not floor:
+            out['u_negotiate'] = ('Propose union wage floor. Speech: 1–9 coins',gid)
+        if demand:
+            target = f"{gid}:{demand['tick']}"
+            if uid==demand['union'] and p['id']!=demand['author'] and not demand.get('second'):
+                out['u_second'] = (f"Back proposed floor of {demand['wage']} coins",target)
+            if p['id']==g['leader']:
+                if demand.get('second'):
+                    out['u_agree'] = (f"Bind new contracts to {demand['wage']}+ coins for 16 shifts",target)
+                out['u_refuse'] = ('Reject wage proposal',target)
+        return
+    if g['kind']!='bank':
+        return
+    # Each bank is an issuer. Issuance and redemption remain 2:1, but the
+    # secondary market clears at the rate named by a willing seller.
+    if key in g.get('quotes',{}):
+        out['u_unquote'] = ('Withdraw note offer',gid)
+    elif g['notes'].get(key):
+        out['u_quote'] = ('Sell notes for 1 coin. Speech: how many notes, 1–9',gid)
+    if p['coins']:
+        offers = [(n,i) for i,n in g.get('quotes',{}).items() if i!=key and g['notes'].get(i,0)>=n]
+        if offers:
+            n,i = max(offers)
+            out['u_swap'] = (f"Buy {n} bank notes from #{i} for 1 coin",f'{gid}:{i}:{n}')
+
+    debt = g['debts'].get(key)
+    if not debt and g['coins']>=4 and p['coins']>=2 and p.get('credit_after',0)<=w['tick']:
+        listing = _mortgage_lot(w,p)
+        if listing:
+            lot,h = listing
+            out['u_mortgage'] = (f"Buy {lot}: pay 2 now, owe bank 5 within 24 shifts. "
+                                 "Sale triggers repayment. Late risks forced sale.",
+                                 f"{gid}:{lot}:{h['owner']}")
+    if debt and debt.get('issued'):
+        out.pop('u_default',None)
+        out.pop('u_repay',None)
+        if p['coins']:
+            if p['coins']>=debt['due']:
+                out['u_repay'] = (f"Repay remaining {debt['due']} coins",gid)
+            if debt['due']>1:
+                out['u_installment'] = ('Pay 1 coin toward bank debt',gid)
+        if w['tick']>=debt['end'] and p['coins']<debt['due'] and not debt.get('petition') and not debt.get('heard'):
+            out['u_file'] = ('Ask bank members to restructure overdue debt. Speech: reasons',gid)
+        if debt.get('heard') and w['tick']>=debt['end'] and not debt.get('plot') and p['coins']<debt['due']:
+            out['u_default'] = ('Surrender pocket coins to settle deficiency. Lose credit.',gid)
+    # Borrowers have no vote in their own relief. Filing blocks foreclosure
+    # only for the eight-shift hearing window.
+    for i,d in g['debts'].items():
+        filing = d.get('petition')
+        if not filing or i==key or key in filing['votes']:
+            continue
+        target = f"{gid}:{i}:{filing['tick']}"
+        out['u_relief'] = (f"Halve #{i} debt ({d['due']}) and extend by 12. Claim: {filing['claim'][:38]}",target)
+        out['u_deny'] = (f"Reject relief for #{i}",target)
+        break
+    if g['leader']==p['id']:
+        for i,d in g['debts'].items():
+            if (i!=key and d.get('plot') and not d.get('petition') and
+                    not d.get('auction') and w['tick']>=d['end']):
+                out['u_foreclose'] = (f"List overdue {d['plot']} for sale to recover loan",f"{gid}:{i}:{d['plot']}")
+                break
+
+
+def _v4_money(w,by_id,p,g,a,target,text,messages):
+    """Only act on the preflighted lot, quotation or proposal at its shown terms."""
+    tick,pid = w['tick']+1,p['id']
+    key = str(pid)
+    fields = target.split(':')
+    if a=='negotiate':
+        uid = _worker_union(w,p,g)
+        wage = _number(text)
+        if not uid or not 1<=wage<=9 or g.get('floor') or g.get('demand'):
+            return BLOCK
+        g['demand'] = dict(tick=tick,author=pid,union=uid,wage=wage,end=tick+12)
+        return f"Union {uid} wage request {wage} coins. A second worker must support."
+    if a in ('second','agree','refuse'):
+        demand = g.get('demand')
+        if not demand or str(demand['tick'])!=fields[1]:
+            return BLOCK
+        if a=='second':
+            if (_worker_union(w,p,g)!=demand['union'] or pid==demand['author'] or demand.get('second')):
+                return BLOCK
+            demand['second'] = pid
+            if g['leader']:
+                messages[g['leader']].append(f"Workers propose {demand['wage']} coin wage floor.")
+            return 'Seconded wage demand.'
+        if pid!=g['leader']:
+            return BLOCK
+        if a=='refuse':
+            del g['demand']
+            return 'Declined wage proposal.'
+        if not demand.get('second') or any(i not in g['members'] or _worker_union(w,by_id[i],g)!=demand['union']
+                                           for i in (demand['author'],demand['second'])):
+            return BLOCK
+        g['floor'] = dict(g.pop('demand'),signed=tick,end=tick+16)
+        return f"New contracts require at least {demand['wage']} coins through T{tick+16}."
+    if a=='quote':
+        n = _number(text)
+        if not 1<=n<=min(9,g['notes'].get(key,0)) or key in g.get('quotes',{}):
+            return BLOCK
+        g.setdefault('quotes',{})[key] = n
+        return f'Offered {n} notes for one coin.'
+    if a=='unquote':
+        if not g.get('quotes',{}).pop(key,None):
+            return BLOCK
+        return 'Cancelled note sale.'
+    if a=='swap':
+        _,i,n = fields
+        n = int(n)
+        if (g.get('quotes',{}).get(i)!=n or g['notes'].get(i,0)<n or
+                not p['coins'] or i==key or int(i) not in by_id):
+            return BLOCK
+        del g['quotes'][i]
+        g['notes'][i] -= n
+        g['notes'][key] = g['notes'].get(key,0)+n
+        p['coins'] -= 1
+        by_id[int(i)]['coins'] += 1
+        messages[int(i)].append(f'Sold {n} bank notes to #{key} for one coin.')
+        return f'Bought {n} notes from #{i} for one coin.'
+    if a=='mortgage':
+        _,plot,seller = fields
+        h = w['agency']['households']['homes'].get(plot)
+        if (not h or h['town']!=p['town'] or h['price']!=6 or h['owner']!=int(seller) or
+                h['dispute'] or p.get('titles') or p.get('house') or key in g['debts'] or
+                p['coins']<2 or g['coins']<4 or int(seller) not in by_id):
+            return BLOCK
+        owner = by_id[int(seller)]
+        p['coins'] -= 2
+        g['coins'] -= 4
+        owner['coins'] += 6
+        households._transfer(h,plot,owner,p,tick)
+        g['debts'][key] = dict(issued=tick,due=5,end=tick+24,plot=plot,debtor=pid)
+        messages[int(seller)].append(f'#{pid} bought {plot} for six coins with a mortgage.')
+        return f'Bought {plot}. Paid 2 coins. Owe 5 by T{tick+24}.'
+    if a=='installment':
+        d = g['debts'].get(key)
+        if not d or d['due']<=1 or not _transfer(g,p,'coins',1):
+            return BLOCK
+        d['due'] -= 1
+        return f"Paid one coin. Balance {d['due']}."
+    if a=='file':
+        d = g['debts'].get(key)
+        if not d or not text or d.get('heard') or d.get('petition') or tick<=d['end'] or p['coins']>=d['due']:
+            return BLOCK
+        d['petition'] = dict(tick=tick,claim=text,votes={},end=tick+8)
+        return f'Bankruptcy petition through T{tick+8}.'
+    if a in ('relief','deny'):
+        _,i,filed = fields
+        vote = g['debts'].get(i,{}).get('petition')
+        if not vote or str(vote['tick'])!=filed or key==i or key in vote['votes']:
+            return BLOCK
+        vote['votes'][key] = a=='relief'
+        return f'Voted {a} for #{i}.'
+    if a=='foreclose':
+        _,i,plot = fields
+        d = g['debts'].get(i)
+        h = w['agency']['households']['homes'].get(plot)
+        if (pid!=g['leader'] or i==key or not d or d.get('plot')!=plot or d.get('petition')
+                or tick<=d['end'] or not h or h['owner']!=int(i) or h['dispute']):
+            return BLOCK
+        d['auction'] = tick
+        messages[int(i)].append(f'Bank ordered sale of {plot} for six coins. Repay to lift the order.')
+        return f'Ordered sale of {plot} to recover mortgage.'
+    return None
+
+
+def _lift_order(w,d):
+    if d.get('auction') and d.get('plot'):
+        h = w['agency']['households']['homes'][d['plot']]
+        if h['owner']==d.get('debtor'):
+            h['price'] = None
+
+
+def _v4_finish(w,s,gid,g,living,messages):
+    tick = w['tick']
+    if g['kind'] in ('company','partnership'):
+        for field in ('demand','floor'):
+            if g.get(field,{}).get('end',tick+1)<=tick:
+                del g[field]
+    if g['kind']!='bank':
+        return
+    for i,n in list(g.get('quotes',{}).items()):
+        if g['notes'].get(i,0)<n:
+            del g['quotes'][i]
+    for i,d in list(g['debts'].items()):
+        pid = int(i)
+        if pid not in living or not d.get('issued'):
+            continue
+        p = living[pid]
+        plot = d.get('plot')
+        if plot:
+            h = w['agency']['households']['homes'][plot]
+            # A sale or surrender ends the lien. Collect only real coins still
+            # held by this debtor. A shortfall remains their personal debt.
+            if h['owner']!=pid:
+                n = min(p['coins'],d['due'])
+                _transfer(g,p,'coins',n)
+                d['due'] -= n
+                del d['plot']
+                d.pop('auction',None)
+                detail = f"Title {plot} transferred. Paid bank {n}. Balance {d['due']}."
+                messages[pid].append(detail)
+                _record(s,tick,pid,detail,group=gid)
+                if not d['due']:
+                    del g['debts'][i]
+                    continue
+            elif d.get('auction') and not h['dispute']:
+                h['price'] = 6
+        vote = d.get('petition')
+        if vote and tick>=vote['end']:
+            votes = list(vote['votes'].values())
+            passed = sum(votes)*2>len(votes)
+            if passed:
+                d['due'] //= 2
+                d['end'] = tick+12
+                _lift_order(w,d)
+                d.pop('auction',None)
+                if not d['due']:
+                    del g['debts'][i]
+                p['credit_after'] = tick+28
+            d['heard'] = tick
+            del d['petition']
+            result = 'granted' if passed else 'denied'
+            detail = f"Relief {result} for #{pid}, {d['due']} coins due."
+            messages[pid].append(detail)
+            _record(s,tick,pid,detail,group=gid)
+
+
 def _events(w,p,s,out):
     meetings = s.get('meetings',{})
     own = next(((k,m) for k,m in meetings.items() if m['host']==p['id']),None)
@@ -243,7 +508,11 @@ def options(w,people,p,domain):
     leader = p['id']==g['leader']
     out['u_leave'] = ('Leave '+g['name']+'; relinquish shares and redeem savings',gid)
     if g['town']!=p['town']:
-        if str(p['id']) in g.get('debts',{}):
+        debt = g.get('debts',{}).get(str(p['id']))
+        if _v4(w) and debt and debt.get('issued'):
+            _v4_offers(w,p,g,gid,out)
+            return {k:v for k,v in out.items() if k in ('u_repay','u_installment','u_file','u_default','u_leave')}
+        if debt:
             if p['coins']>=4:
                 out['u_repay'] = ('Repay bank 4 coins',gid)
             elif w['tick']>=g['debts'][str(p['id'])]['end']:
@@ -251,6 +520,8 @@ def options(w,people,p,domain):
         return out
     if domain=='finance' and not management:
         _finance(w,p,g,gid,out)
+        if _v4(w):
+            _v4_offers(w,p,g,gid,out)
         return out
     if domain=='faith':
         if len(s['groups'])<LIMIT:
@@ -331,6 +602,9 @@ def _leave(w,g,p,beneficiary):
         g.pop('successor')
     g.get('volunteers',{}).pop(key,None)
     if g['domain']=='finance':
+        if _v4(w):
+            _lift_order(w,g['debts'].get(key,{}))
+            g.get('quotes',{}).pop(key,None)
         for field in ('shares','asks','cover','debts'):
             g[field].pop(key,None)
         notes = g['notes'].pop(key,0)
@@ -355,6 +629,10 @@ def _transfer(g,p,field,n):
 def _financial(w,by_id,p,g,a,target,text,messages):
     tick = w['tick']+1
     key = str(p['id'])
+    if _v4(w):
+        result = _v4_money(w,by_id,p,g,a,target,text,messages)
+        if result is not None:
+            return result
     if a=='invest':
         if not _transfer(g,p,'coins',1):
             return BLOCK
@@ -395,6 +673,8 @@ def _financial(w,by_id,p,g,a,target,text,messages):
         if key in g['debts'] or not _transfer(g,p,'coins',-3):
             return BLOCK
         g['debts'][key] = dict(due=4,end=tick+12)
+        if _v4(w):
+            g['debts'][key]['issued'] = tick
         return f'Borrowed 3 coins, owe 4 at T{tick+12}.'
     if a in ('repay','default'):
         debt = g['debts'].get(key)
@@ -405,8 +685,10 @@ def _financial(w,by_id,p,g,a,target,text,messages):
             return BLOCK
         if a=='default':
             p['credit_after'] = tick+28
+        if _v4(w):
+            _lift_order(w,debt)
         del g['debts'][key]
-        return f'{a}: paid {n} of 4.'
+        return f"{a}: paid {n} of {debt['due'] if _v4(w) else 4}."
     if a in ('exchange','redeem'):
         n = 1 if a=='exchange' else -1
         if p['coins']<n or g['notes'].get(key,0)+2*n<0 or g['reserve']+n<0:
@@ -451,7 +733,8 @@ def _financial(w,by_id,p,g,a,target,text,messages):
         return 'Recovered unused payroll.'
     if a=='contract':
         price = _number(text)
-        if not 1<=price<=9 or g['coins']<price or g.get('wage'):
+        minimum = g.get('floor',{}).get('wage',1) if _v4(w) else 1
+        if not minimum<=price<=9 or g['coins']<price or g.get('wage'):
             return BLOCK
         g['coins'] -= price
         g['wage'] = price
@@ -777,6 +1060,8 @@ def finish(w,people,messages,events):
             beneficiary = living.get(households.heir_id(p,living))
             _leave(w,g,p,beneficiary)
     for gid,g in list(s['groups'].items()):
+        if _v4(w):
+            _v4_finish(w,s,gid,g,living,messages)
         for table in ('invites','cover'):
             for k,end in list(g.get(table,{}).items()):
                 if end<=tick or int(k) not in living:

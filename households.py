@@ -24,6 +24,10 @@ def heir_id(p, living):
                              *p.get('adopted_children', [])] if i in living and i != p['id']), None)
 
 
+def _extended(w):
+    return w.get('agency',{}).get('version',0)>=4
+
+
 def _home_state(w):
     return w.get('agency', {}).get('households', {})
 
@@ -75,7 +79,7 @@ def _eligible(p, q, kind, homes):
 
 def context(w,p,domain):
     s = _home_state(w)
-    lines = []
+    lines = _extras_context(w,p,domain) if _extended(w) else []
     o = s.get('offers',{}).get(str(p['id']))
     if o:
         lines.append(f"Invitation: {o['kind']} by #{o['sender']} through T{o['until']}.")
@@ -129,6 +133,8 @@ def _menu(w,p,q,domain):
         sender = str(offer['sender'])
         add('accept', f"Accept {INVITES[offer['kind']]} from #{sender}",sender)
         add('decline', f"Reject {offer['kind']} from #{sender}",sender)
+    if _extended(w):
+        _extra_menu(w,p,q,domain,add)
     if not adult:
         return out
     if p.get('invited'):
@@ -136,6 +142,8 @@ def _menu(w,p,q,domain):
 
     def invite(*kinds):
         if not local or p.get('invited') or other in offers:
+            return
+        if _extended(w) and (_apart(p,q) or not _present(w,q['id'])):
             return
         for kind in kinds:
             if _eligible(p,q,kind,houses):
@@ -193,7 +201,7 @@ def _menu(w,p,q,domain):
         owned = houses.get(deed)
         if h:
             add('move_out','Leave private home for public lodging',p['house'])
-            if p['food'] and h['food']<20:
+            if p['food'] and h['food']+(h.get('sealed',0) if _extended(w) else 0)<20:
                 add('store','Share 1 ration in home',p['house'])
             if h['food'] and p['food']<7:
                 add('take','Take 1 shared ration',p['house'])
@@ -326,6 +334,8 @@ def act(w,by_id,p,action,target,decision,messages,events,links):
         return stale
     if a in ('invent','hobby','furnish','carve','cherish','confide') and not text:
         return 'Blocked: no text supplied.'
+    if _extended(w) and a in EXTRA:
+        return _extra_act(w,s,by_id,p,a,target,text,messages,events,links)
     if a in INVITES:
         if a=='game':
             text = p.get('game',{}).get('rules','Friendly contest')
@@ -497,7 +507,8 @@ def act(w,by_id,p,action,target,decision,messages,events,links):
 def _resolve_offer(w,s,p,q,offer,messages):
     a = offer['kind']
     tick = w['tick']
-    if (not _eligible(p,q,a,s['homes']) or
+    if (_extended(w) and (_apart(p,q) or not _present(w,p['id']) or not _present(w,q['id'])) or
+            not _eligible(p,q,a,s['homes']) or
             (a in ('room','lease') and p.get('house')!=offer['home'])):
         for r in (p,q):
             messages[r['id']].append(f"Blocked: {a} conditions changed.")
@@ -598,3 +609,269 @@ def finish(w,people,messages,events):
         if p:
             p.pop('invited',None)
         del s['offers'][key]
+    if _extended(w):
+        _finish_extra(w,s,people,living,messages,events)
+
+
+# The V4 paths are excluded from earlier menus, state and effects during replay.
+EXTRA = {'independent','lodging','housing_request','cancel_request','locker','retrieve',
+         'kin_invite','kin_join','kin_decline','kin_support','distance','resume','challenge',
+         'vacation','return_work','outing','cup','red','blue','score','watch','practice'}
+
+
+def _apart(p,q):
+    return p['id'] in q.get('_distance',[]) or q['id'] in p.get('_distance',[])
+
+
+def _present(w,pid):
+    return str(pid) not in w['agency'].get('transit',{}).get('passengers',{})
+
+
+def _extras_context(w,p,domain):
+    s = _home_state(w)
+    parts = []
+    if p.get('unsheltered'):
+        parts.append('Unsheltered: bad weather costs 3 energy. Public lodging available in homes.')
+    if domain=='homes':
+        if p.get('_vault'):
+            parts.append(f"Private locker: {p['_vault']['food']} food at {p['_vault']['plot']}.")
+        requests = s.get('requests',{})
+        applicant = next((i for i,t in requests.items() if t==p['town'] and int(i)!=p['id']),None)
+        if applicant:
+            parts.append(f"#{applicant} seeks a room here. Set contact to offer.")
+    if domain=='family' and p.get('kin_circle'):
+        gathering = s.get('circles',{}).get(p['kin_circle'])
+        if gathering:
+            parts.append(f"Family gathering by #{gathering['host']} until T{gathering['end']}.")
+    if domain=='recreation':
+        meet = s.get('meets',{}).get(p['town'])
+        if meet:
+            parts.append(f"{meet['name']!r} to T{meet['end']}. Red {meet['red']}, blue {meet['blue']}.")
+        if p.get('vacation'):
+            parts.append(f"Vacation until T{p['vacation']}. Your shifts remain your choice.")
+    return parts
+
+
+def _extra_menu(w,p,q,domain,add):
+    pid,key,town = p['id'],str(p['id']),p['town']
+    s = _home_state(w)
+    if domain=='family' and p.get('kin_circle'):
+        cid = p['kin_circle']
+        circle = s.get('circles',{}).get(cid)
+        if circle and circle['town']==town:
+            add('kin_join',f"Attend family gathering by #{circle['host']}",cid)
+            add('kin_decline','Decline family invitation',cid)
+    if p['age']<18:
+        return
+    if domain=='family':
+        if not p.get('kin_host') and not p.get('kin_circle') and len(_family(p))>1:
+            add('kin_invite','Invite local extended family for 8 shifts')
+        if (q and _related(p,q) and q['town']==town and _present(w,q['id'])
+                and p['food']>0 and q['food']<7):
+            add('kin_support',f"Give relative #{q['id']} one ration",str(q['id']))
+    if domain=='relationships' and q and q['age']>=18 and q['town']==town:
+        if q['id'] in p.get('_distance',[]):
+            add('resume',f"Allow invitations again from #{q['id']}",str(q['id']))
+        else:
+            add('distance',f"Decline further invitations from #{q['id']}",str(q['id']))
+        if q['id'] not in p.get('_distance',[]) and pid not in q.get('_distance',[]):
+            add('challenge',f"Declare rivalry toward #{q['id']}. Explain in speech",str(q['id']))
+    if domain=='homes':
+        if not p.get('house'):
+            if p.get('unsheltered'):
+                add('lodging','Return to public accommodation')
+            elif town!='Orbit':
+                add('independent','Live without shelter. Bad weather costs 3 energy')
+            if p.get('housing_request'):
+                add('cancel_request','Cancel request for a room')
+            elif town!='Orbit':
+                add('housing_request','Seek a local room for 12 shifts')
+        vault = p.get('_vault')
+        h = s.get('homes',{}).get(p.get('house'))
+        if (h and p['food'] and h['food']+h.get('sealed',0)<20
+                and (not vault or (vault['plot']==p['house'] and vault['food']<7))):
+            add('locker','Lock away 1 personal ration at home',p['house'])
+        if vault and p['food']<7 and s['homes'][vault['plot']]['town']==town:
+            add('retrieve','Retrieve 1 personal ration from locker',vault['plot'])
+    if domain=='recreation':
+        if p.get('vacation'):
+            add('return_work','End holiday early')
+            if p['food']:
+                add('outing','Spend 1 ration on holiday outing')
+        else:
+            add('vacation','Take holiday for up to 8 shifts. Work remains optional')
+        if town=='Orbit':
+            return
+        meet = s.get('meets',{}).get(town)
+        if not meet:
+            add('cup','Organize an 8-shift team sports cup. Name in speech')
+        elif key in meet['teams']:
+            if p['energy']>=5:
+                add('score','Play a round for '+meet['teams'][key]+', costs 5 energy',meet['id'])
+        else:
+            if len(meet['teams'])<40:
+                for side in ('red','blue'):
+                    add(side,'Join '+side+' team at '+meet['name'],meet['id'])
+            if pid not in meet['audience'] and len(meet['audience'])<80:
+                add('watch','Watch '+meet['name'],meet['id'])
+        if p['energy']>=5:
+            add('practice','Practice sports for 5 energy, improve skill',None)
+
+
+def _extra_act(w,s,db,p,a,target,text,messages,events,links):
+    pid,town,t = p['id'],p['town'],w['tick']+1
+    key = str(pid)
+    q = db.get(int(target)) if target and target.isdecimal() else None
+    if a in ('lodging','independent'):
+        if a=='lodging':
+            del p['unsheltered']
+            return 'Returned to public lodging.'
+        p['unsheltered'] = t
+        return 'Chose to live independently without shelter. Public lodging remains available.'
+    if a=='housing_request':
+        p['housing_request'] = t+12
+        s.setdefault('requests',{})[key] = town
+        return f"Posted request for housing in {town} through T{t+12}."
+    if a=='cancel_request':
+        p.pop('housing_request')
+        s['requests'].pop(key,None)
+        return 'Withdrew housing request.'
+    if a in ('locker','retrieve'):
+        h = s['homes'][target]
+        n = 1 if a=='locker' else -1
+        vault = p.setdefault('_vault',dict(plot=target,food=0))
+        vault['food'] += n
+        h['sealed'] = h.get('sealed',0)+n
+        p['food'] -= n
+        if not vault['food']:
+            del p['_vault']
+        return 'Stored 1 ration privately.' if n>0 else 'Retrieved 1 private ration.'
+    if a=='kin_invite':
+        relatives = [r for r in db.values() if r['id']!=pid and _related(p,r) and not _apart(p,r) and
+                     r['town']==town and r['age']>=6 and not r.get('kin_circle') and
+                     not r.get('kin_host') and _present(w,r['id'])][:48]
+        if not relatives:
+            return 'Blocked: no eligible local relatives.'
+        cid = f"F{pid}-{t}"
+        p['kin_host'] = cid
+        s.setdefault('circles',{})[cid] = dict(host=pid,town=town,end=t+8,attendance=[pid])
+        for r in relatives:
+            r['kin_circle'] = cid
+            messages[r['id']].append(f"Family invitation from #{pid}. Reply in family by T{t+8}.")
+        return f"Invited {len(relatives)} relatives to a reunion."
+    if a in ('kin_join','kin_decline'):
+        circle = s['circles'][target]
+        host = db.get(circle['host'])
+        del p['kin_circle']
+        if a=='kin_decline':
+            return 'Declined family gathering.'
+        if not host or host['town']!=town or not _present(w,host['id']):
+            return 'Blocked: host absent.'
+        circle['attendance'].append(pid)
+        _feel(p,host,'familiarity')
+        _feel(host,p,'familiarity')
+        p['place'] = host['place']
+        return _remember(s,p,host,t,f"#{pid} joined #{host['id']}'s family reunion.",messages,links)
+    if a=='kin_support':
+        p['food'] -= 1
+        q['food'] += 1
+        return _remember(s,p,q,t,f"#{pid} sent 1 ration to relative #{target}.",messages,links)
+    if a=='distance':
+        p.setdefault('_distance',[]).append(q['id'])
+        return 'Set a personal invitation boundary.'
+    if a=='resume':
+        p['_distance'].remove(q['id'])
+        return 'Lifted an invitation boundary.'
+    if a=='challenge':
+        _feel(p,q,'rivalry')
+        return _remember(s,p,q,t,f"#{pid} declared rivalry toward #{target}. {text}",messages,links)
+    if a=='vacation':
+        p['vacation'] = t+8
+        return f"Started holiday through T{t+8}."
+    if a=='return_work':
+        del p['vacation']
+        return 'Ended holiday.'
+    if a=='outing':
+        p['food'] -= 1
+        p['energy'] = min(100,p['energy']+10)
+        p['place'] = 'Commons'
+        return _remember(s,p,None,t,f"#{pid} took a holiday outing in {town}. {text}",messages)
+    if a=='practice':
+        p['energy'] -= 5
+        p['sport'] = p.get('sport',0)+1
+        return f"Practiced sport. {p['sport']} practice shifts."
+    if a=='cup':
+        if not text:
+            return 'Blocked: a name is required.'
+        s.setdefault('meets',{})[town] = dict(id=f"S{pid}-{t}",town=town,host=pid,
+                   kind='sport',name=text[:40],end=t+8,teams={},audience=[],red=0,blue=0,rounds=0)
+        events.append(f"#{pid} organized {text[:40]} in {town}, open to T{t+8}.")
+        return events[-1]
+    m = s['meets'][town]
+    if a in ('red','blue'):
+        m['teams'][key] = a
+        detail = f"#{pid} joined {a} team at {m['name']}."
+    elif a=='watch':
+        m['audience'].append(pid)
+        detail = f"#{pid} watched {m['name']}: red {m['red']}, blue {m['blue']}."
+    elif a=='score':
+        p['energy'] -= 5
+        side = m['teams'][key]
+        points = random.Random(f"{target}-{pid}-{t}").randrange(4)+min(2,p.get('sport',0)//3)
+        m[side] += points
+        m['rounds'] += 1
+        detail = f"#{pid} scored {points} for {side} at {m['name']}."
+    else:
+        raise ValueError(a)
+    return _remember(s,p,None,t,detail,messages)
+
+
+def _finish_extra(w,s,people,living,messages,events):
+    t = w['tick']
+    for town,m in list(s.get('meets',{}).items()):
+        if m['end']>t:
+            continue
+        outcome = 'no contest'
+        if m['rounds'] and set(m['teams'].values())=={'red','blue'}:
+            outcome = 'tie' if m['red']==m['blue'] else max(('red','blue'),key=m.get)
+        result = f"{m['name']} in {town}: red {m['red']}, blue {m['blue']}. Result: {outcome}."
+        events.append(result)
+        for i in {int(i) for i in m['teams']}|set(m['audience'])|{m['host']}:
+            if i in living:
+                messages[i].append(result)
+        results = s.setdefault('results',[])
+        results.append(dict(m,outcome=outcome))
+        del results[:-16]
+        del s['meets'][town]
+    for k,c in list(s.get('circles',{}).items()):
+        host = living.get(c['host'])
+        if c['end']<=t or not host or host['town']!=c['town']:
+            del s['circles'][k]
+    for p in people:
+        pid = p['id']
+        if p.get('vacation',t+1)<=t:
+            del p['vacation']
+        for name in ('kin_circle','kin_host'):
+            if name in p and p[name] not in s.get('circles',{}):
+                del p[name]
+        if p.get('housing_request') and (p.get('house') or pid not in living or
+                p['housing_request']<=t or s['requests'].get(str(pid))!=p['town']):
+            s['requests'].pop(str(pid),None)
+            del p['housing_request']
+        if p.get('unsheltered') and (p.get('house') or p['town']=='Orbit'):
+            del p['unsheltered']
+        if pid not in living and p.get('_vault'):
+            locker = p.pop('_vault')
+            home = s['homes'][locker['plot']]
+            home['sealed'] -= locker['food']
+            heir = living.get(heir_id(p,living))
+            give = min(locker['food'],max(0,7-heir['food'])) if heir else 0
+            if give:
+                heir['food'] += give
+                messages[heir['id']].append(f"Inherited {give} locker rations from #{pid}.")
+            home['food'] += locker['food']-give
+        if (p.get('unsheltered') and pid in living and _present(w,pid)
+                and w['weather'] in ('Rain','Storm','Snow')):
+            loss = min(3,p['energy'])
+            p['energy'] -= loss
+            messages[pid].append(f"Unsheltered in {w['weather']}. Lost {loss} energy.")

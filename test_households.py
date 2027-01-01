@@ -181,3 +181,117 @@ class Households(unittest.TestCase):
         self.assertEqual(self.people,before)
         self.assertFalse(self.s['homes'])
         self.assertFalse(self.s['items'])
+
+    def test_v4_gate(self):
+        for version in (2,3):
+            self.w['agency']['version'] = version
+            base = self.db[1]
+            actions = set().union(*(h.options(self.w,self.people,base,d) for d in h.DOMAINS))
+            self.assertFalse(actions & {'h_'+x for x in h.EXTRA})
+            self.settle()
+            self.assertEqual(set(self.s),{'homes','items','offers','stories'})
+
+    def test_housing_assistance(self):
+        self.w['agency']['version'] = 4
+        self.w['weather'] = 'Storm'
+        capacity = self.w['lands']['Alderfall']['capacity']
+        self.choose(1,'build')
+        self.choose(2,'independent')
+        self.settle()
+        self.assertEqual(self.db[2]['energy'],87)
+        self.choose(2,'housing_request')
+        self.settle()
+        self.assertIn('#2 seeks',h.context(self.w,self.db[1],'homes'))
+        self.offer('room')
+        self.assertNotIn('unsheltered',self.db[2])
+        self.assertNotIn('housing_request',self.db[2])
+        self.assertEqual(self.w['lands']['Alderfall']['capacity'],capacity)
+        self.choose(2,'move_out')
+        self.settle()
+        self.choose(2,'independent')
+        self.settle()
+        self.choose(2,'lodging')
+        self.assertNotIn('unsheltered',self.db[2])
+
+    def test_locked_food(self):
+        self.w['agency']['version'] = 4
+        self.choose(1,'build')
+        self.settle()
+        self.offer('room')
+        self.choose(2,'locker')
+        self.settle()
+        self.assertNotIn('h_take',h.options(self.w,self.people,self.db[1],'homes'))
+        self.assertEqual(self.db[2]['food'],2)
+        self.choose(2,'move_out')
+        self.settle()
+        self.choose(2,'retrieve')
+        self.assertEqual(self.db[2]['food'],3)
+        self.assertNotIn('_vault',self.db[2])
+        self.choose(1,'locker')
+        self.db[1].update(will=3,died=self.w['tick']+1)
+        self.settle()
+        self.assertEqual(self.db[3]['food'],4)
+        self.assertEqual(self.s['homes'][self.db[3]['titles'][0]]['sealed'],0)
+
+    def test_extended_family(self):
+        self.w['agency']['version'] = 4
+        self.db[1]['parent']=8
+        self.db[2].update(parent=8,age=14)
+        self.db[3]['parent']=8
+        self.choose(1,'kin_invite')
+        self.settle()
+        self.choose(2,'kin_join')
+        self.choose(3,'kin_decline')
+        self.settle()
+        self.assertEqual(next(iter(self.s['circles'].values()))['attendance'],[1,2])
+        self.choose(1,'kin_support',2)
+        self.assertEqual([self.db[i]['food'] for i in (1,2)],[2,4])
+        self.settle()
+        for _ in range(7):
+            self.settle()
+        self.assertFalse(self.s['circles'])
+
+    def test_contact_boundaries(self):
+        self.w['agency']['version'] = 4
+        self.choose(1,'distance',2)
+        self.settle()
+        self.db[2]['contact']=1
+        self.assertNotIn('h_date',h.options(self.w,self.people,self.db[2],'family'))
+        self.choose(1,'resume',2)
+        self.settle()
+        self.assertIn('h_date',h.options(self.w,self.people,self.db[2],'family'))
+        self.choose(2,'challenge',1,'Beat my time')
+        self.assertEqual(self.db[2]['_feelings']['1']['rivalry'],1)
+        self.assertNotIn('_feelings',self.db[1])
+
+    def test_team_sport(self):
+        self.w['agency']['version'] = 4
+        self.choose(1,'cup',text='Sprint relay')
+        self.settle()
+        self.choose(2,'red')
+        self.choose(3,'blue')
+        self.choose(4,'watch')
+        self.choose(5,'vacation')
+        self.settle()
+        self.choose(2,'score')
+        self.choose(3,'practice')
+        self.choose(5,'outing')
+        self.settle()
+        self.choose(3,'score')
+        self.choose(5,'return_work')
+        for _ in range(6):
+            self.settle()
+        m = self.s['results'][-1]
+        self.assertIn(m['outcome'],('red','blue','tie'))
+        self.assertEqual(m['rounds'],2)
+        self.assertEqual(m['audience'],[4])
+        self.assertFalse(self.s['meets'])
+        self.assertNotIn('vacation',self.db[5])
+        self.assertEqual(self.db[3]['energy'],80)
+
+    def test_no_fabricated_winner(self):
+        self.w['agency']['version'] = 4
+        self.choose(1,'cup',text='Open sports')
+        for _ in range(9):
+            self.settle()
+        self.assertEqual(self.s['results'][0]['outcome'],'no contest')

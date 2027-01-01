@@ -557,7 +557,7 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             counts[action] = counts.get(action, 0) + 1
         if social:
             before = (w['civ']['power'], w['stocks']['Orchards'], w['civ']['soil'], w['civ']['pollution'])
-        if action in civic.ACTIONS:
+        if action in civic.ACTIONS or any(action in m.ACTIONS for m in civic.MODULES):
             result = civic.act(w, by_id, p, action, target, decision, messages, events, links)
         elif denial and action == "tend":
             result = denial + " No energy spent. No fallback chosen."

@@ -60,3 +60,40 @@ class CivicTests(unittest.TestCase):
         r = simulate.prepare(w, people, people[1], [], 0)
         self.assertIn('Club', r['body']['prompt'])
         self.assertIn('generate', r['options'])
+
+
+class MarketTests(unittest.TestCase):
+    def setUp(self):
+        self.w, self.people = world()
+        self.c = self.w['community']
+        self.by_id = {p['id']:p for p in self.people}
+        self.messages = {i:[] for i in self.by_id}
+
+    def act(self, pid, action, target=None, text='2'):
+        return civic.act(self.w, self.by_id, self.by_id[pid], action, target,
+                         dict(speech=text), self.messages, [], [])
+
+    def test_competing_buyers(self):
+        self.by_id[1]['food'] = 4
+        self.act(1,'ask')
+        self.act(2,'take_order','1')
+        self.act(3,'take_order','1')
+        self.assertEqual([self.by_id[i]['coins'] for i in (1,2,3)], [7,3,5])
+        self.assertEqual(len(self.c['sales']),1)
+
+    def test_credit(self):
+        self.act(1,'lend')
+        self.act(2,'borrow','1')
+        self.act(2,'repay')
+        self.assertEqual(self.by_id[1]['coins'],6)
+        self.assertEqual(self.by_id[2]['coins'],4)
+        self.assertFalse(self.c['loans'])
+
+    def test_business(self):
+        self.act(1,'open_shop')
+        self.act(1,'hire')
+        self.act(2,'work_shop','1')
+        self.act(3,'work_shop','1')
+        self.assertEqual(self.c['shops']['1']['shifts'],1)
+        self.assertEqual(self.by_id[2]['coins'],7)
+        self.assertEqual(self.by_id[3]['coins'],5)

@@ -7,3 +7,9 @@ time-sensitive responses. Cooperative names and notices use speech. Commitments
 can be declined or withdrawn. A paid offer holds one coin until actual work,
 withdrawal or expiry. The Society tab reads the same historical state as settlement.
 The archive preserves previous frames while current notices and milestones are bounded.
+
+## Commerce
+
+Town order books reserve rations or coins. Buyers and sellers choose listings.
+Residents can open and inherit a bakery, post wages, work shifts, save,
+lend, repay or declare insolvency. No automatic purchase or compelled repayment.

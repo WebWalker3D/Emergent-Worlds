@@ -5,7 +5,9 @@ Only the active window is kept in each new frame. Prior frames remain intact.
 """
 import random
 
-MODULES = ()
+import commerce
+
+MODULES = (commerce,)
 ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund',
            'request', 'accept', 'refuse'}
 
@@ -111,12 +113,15 @@ def options(w, people, p, base):
             target = choose(eligible, w, p)
             out['request'] = (f"Offer member #{target} 1 group coin for {task}", target)
     out['notice'] = ('Post a public notice in speech', None)
+    extra = {}
     for module in MODULES:
-        module.options(w, people, p, out, urgent)
+        module.options(w, people, p, extra, urgent)
     # Sample rotating invitations, never remove an existing survival or work option.
     keys = sorted(out)
     random.Random(313 * pid + w['tick']).shuffle(keys)
-    return {**{k: out[k] for k in keys[:5]}, **urgent}
+    others = sorted(extra)
+    random.Random(827 * pid + w['tick']).shuffle(others)
+    return {**{k: out[k] for k in keys[:5]}, **{k: extra[k] for k in others[:3]}, **urgent}
 
 
 def refund(w, item):

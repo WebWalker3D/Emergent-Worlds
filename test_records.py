@@ -53,7 +53,7 @@ class HistoryTests(unittest.TestCase):
         with closing(sample()) as db:
             report = diagnostics.report(db,3,4)
             self.assertEqual(report['attempts']['accepted'],200)
-            self.assertEqual(report['actions']['notice'],dict(offered=200,chosen=200))
+            self.assertEqual(report['actions']['notice'],dict(offered=200,chosen=200,unselected=0,blocked=0))
             self.assertEqual(report['resources']['generation_shifts_measured'],2)
             self.assertIsNone(report['p95_prompt'])
             self.assertEqual(report['exact_reason_repeats'],100)

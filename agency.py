@@ -4,10 +4,10 @@ import re
 import civic
 import ecology
 
-import households, unions, works, wellbeing
+import households, unions, works, wellbeing, hearings
 
 VERSION = 2
-MODULES = {2:(households,unions,works,wellbeing)}
+MODULES = {2:(households,unions,works,wellbeing,hearings)}
 LEGACY = {'commerce':civic.commerce,'community':civic.associations,'government':civic.council,
           'infrastructure':civic.districts,'international':civic.diplomacy,'culture':civic.culture}
 GOALS = ('goal','ambition','aspiration','project')
@@ -82,6 +82,8 @@ def menu(w,people,p,base):
         out.update(ecology.options(w,p,full=True))
     elif name in LEGACY:
         LEGACY[name].options(w,people,p,out,out)
+        if name=='community':
+            out.update((k,v) for k,v in base.items() if k in civic.ACTIONS)
     else:
         out.update(personal(p,name))
         for m in modules(w):
@@ -93,6 +95,11 @@ def menu(w,people,p,base):
 def context(w,p):
     name=p.get('domain','general')
     text=[]
+    offer=w['agency'].get('households',{}).get('offers',{}).get(str(p['id']))
+    if offer:
+        text.append(f"Invitation from #{offer['sender']}. Open relationships or family before T{offer['until']}.")
+    if p.get('injury') or p.get('stress',0)>5:
+        text.append('Open health for optional care.')
     goals=p.get('_goals',{})
     if goals:
         text.append('Intentions: '+'; '.join(k+' '+v[:56] for k,v in goals.items()))

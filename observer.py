@@ -107,6 +107,15 @@ def public(data):
     if isinstance(data,list):
         return [public(item) for item in data]
     if isinstance(data,dict):
+        if 'agency' in data and 'tick' in data:
+            # Never return sealed texts or unpublished drafts in snapshots.
+            tick=data['tick']
+            reg=data['agency']
+            reg['entries']=[e for e in reg.get('entries',[]) if e.get('published') and e.get('opens',0)<=tick]
+            works=reg.get('works',{})
+            if 'catalog' in works:
+                works['catalog']={k:b for k,b in works['catalog'].items()
+                                  if b.get('published') and b.get('opens',0)<=tick}
         return {k:public(v) for k,v in data.items() if not k.startswith('_')}
     return data
 
@@ -127,6 +136,14 @@ def _query(db, route, args):
     tick = number('tick')
     before = number('before', 10**13)
     if route == '/api/snapshot' and tick is not None:
+        if 'work' in args:
+            key=args['work'][0]
+            if len(key)>32 or not key.isalnum():
+                raise ValueError()
+            end=min(tick,store.latest(db)['tick'])
+            rows=list(db.execute('SELECT id,data FROM publications WHERE work=? AND visible<=? AND id<? ORDER BY id DESC LIMIT 41',
+                                 (key,end,before)))
+            return dict(rows=[dict(store.unpack(r['data']),sequence=r['id']) for r in rows[:40]],more=len(rows)>40)
         return records.snapshot(db,tick)
     if route == '/api/trends' and tick is not None:
         return dict(rows=list(records.series(db,tick)))

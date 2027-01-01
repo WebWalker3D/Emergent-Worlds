@@ -81,6 +81,8 @@ def _record(w, p, b, kind, text, **extra):
     entry = dict(id=b['id'], author=p['id'], kind=kind, text=text, tick=w['tick']+1,
                  domain=b['domain'], town=p['town'], title=b['title'], revision=b['revision'],
                  published=bool(b.get('published')), **extra)
+    if b.get('opens'):
+        entry['opens']=b['opens']
     if b.get('ref'):
         entry['ref'] = b['ref']
     if b.get('outlet'):
@@ -405,7 +407,7 @@ def act(w, by_id, p, action, target, decision, messages, events, links):
             if pid!=b['author'] and pid not in b.get('contributors',[]):
                 b.setdefault('contributors',[]).append(pid)
         _write(w,p,b,text,verb)
-        return f"{key} revision {b['revision']}: {text}"
+        return f"{key} revision {b['revision']} saved."
     if verb in ('publish','issue'):
         if b.get('published') or not b['text']:
             return 'Blocked: needs an unpublished draft.'

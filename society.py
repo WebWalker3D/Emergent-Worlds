@@ -581,7 +581,7 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
             record[blocked or "filled"] += 1
             if blocked and fallback:
                 action, target = fallback, fallback_target
-        partner = by_id.get(target[0] if action == "seek" else target)
+        partner = by_id.get(target[0] if action == "seek" else target) if not agency.handles(action) else None
         if audit is not None:
             original = _ledger(w, p, partner)
         if action == "steal" or (action == "harvest" and not new_rules):

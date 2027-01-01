@@ -76,6 +76,9 @@ def initialize(db, genesis):
         id INTEGER PRIMARY KEY, tick INTEGER, subject TEXT, pid INTEGER, data BLOB);
     CREATE INDEX IF NOT EXISTS name_history ON names(subject,id);
     CREATE UNIQUE INDEX IF NOT EXISTS chosen ON attempts(tick,pid) WHERE status='accepted';
+    CREATE TABLE IF NOT EXISTS publications(
+        id INTEGER PRIMARY KEY, tick INTEGER, visible INTEGER, work TEXT, data BLOB);
+    CREATE INDEX IF NOT EXISTS reading_room ON publications(work,id);
     CREATE TABLE IF NOT EXISTS population_limits(
         tick INTEGER PRIMARY KEY CHECK(tick>0), cap INTEGER NOT NULL CHECK(cap>=1));
     CREATE TABLE IF NOT EXISTS clock_control(
@@ -102,6 +105,10 @@ def initialize(db, genesis):
 
 def save(db, world, people, choices, effects, events, links, audit=None):
     tick = world['tick']
+    for entry in world.get('agency',{}).get('entries',[]):
+        if entry.get('published'):
+            db.execute('INSERT INTO publications(tick,visible,work,data) VALUES(?,?,?,?)',
+                       (tick,max(tick,entry.get('opens',0)),entry['id'],pack(entry)))
     for record in world.get('names',{}).get('records',[]):
         db.execute('INSERT INTO names(tick,subject,pid,data) VALUES(?,?,?,?)',
                    (tick,record['key'],record['pid'],pack(record)))

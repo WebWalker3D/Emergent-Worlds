@@ -8,6 +8,10 @@ def report(db, start, end):
     if start<1 or start>end or end>archive.latest(db)['tick']:
         raise ValueError('Choose a settled range beginning at 1 or later')
     offered, selected, outcome, runs = Counter(),Counter(),Counter(),Counter()
+    blocked=Counter()
+    for row in db.execute('SELECT f.action,l.data FROM ledger l JOIN frames f ON f.tick=l.tick AND f.pid=l.pid WHERE l.tick BETWEEN ? AND ?', (start,end)):
+        if archive.unpack(row['data']).get('outcome')=='blocked':
+            blocked[row['action']]+=1
     lengths, costs, previous = [], Counter(), {}
     repeats = compared = 0
     for row in db.execute("""SELECT pid,tick,status,request,response,decision FROM attempts
@@ -20,6 +24,9 @@ def report(db, start, end):
                 lengths.append(usage['prompt_tokens'])
             for k in ('prompt_tokens','completion_tokens'):
                 costs[k] += usage.get(k) or 0
+        if row['status']=='browsed':
+            offered.update(archive.unpack(row['request'])['options'].keys())
+            selected[archive.unpack(row['decision'])['action']]+=1
         if row['status']!='accepted':
             continue
         request = archive.unpack(row['request'])
@@ -43,5 +50,5 @@ def report(db, start, end):
                 measured_prompts=len(lengths),max_prompt=lengths[-1] if lengths else None,
                 p95_prompt=lengths[(95*len(lengths)-1)//100] if lengths else None,
                 exact_reason_repeats=repeats,reason_pairs=compared,
-                actions={a:dict(offered=offered[a],chosen=selected[a])
+                actions={a:dict(offered=offered[a],chosen=selected[a],unselected=offered[a]-selected[a],blocked=blocked[a])
                          for a in sorted(offered.keys() | selected.keys())})

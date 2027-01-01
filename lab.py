@@ -46,6 +46,9 @@ def fork(source, folder, tick=None):
                 if old.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='population_limits'").fetchone():
                     db.executemany('INSERT INTO population_limits VALUES(?,?)',
                                    old.execute('SELECT tick,cap FROM population_limits WHERE tick<=?',(tick,)))
+                if old.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='publications'").fetchone():
+                    db.executemany('INSERT INTO publications VALUES(?,?,?,?,?)',
+                                   old.execute('SELECT * FROM publications WHERE tick<=?',(tick,)))
                 for table in ('worlds','frames','attempts','names','ledger','gifts'):
                     db.execute('DELETE FROM '+table)
                     columns = [r['name'] for r in db.execute('PRAGMA table_info('+table+')')]
@@ -77,6 +80,16 @@ def metrics(db, tick):
                organizations=len(w.get('community',{}).get('groups',{})),
                positive_bonds=sum(sum(v>0 for v in p['relationships'].values()) for p in people),
                accepted_tokens=0)
+    reg=w.get('agency',{})
+    u=reg.get('unions',{})
+    row.update(resident_groups=len(u.get('groups',{})),cultural_records=len(reg.get('entries',[])),
+               affiliations=sum(len(p.get('affiliations',{})) for p in people),
+               relationships=sum(bool(p.get('partner')) for p in people)//2,
+               homes=len(reg.get('households',{}).get('homes',{})),
+               techniques=sum(len(p.get('techniques',{})) for p in people),
+               active_goals=sum(len(p.get('_goals',{})) for p in people),
+               wildlife=sum(sum(s.values()) for s in w.get('community',{}).get('wildlife',{}).values()),
+               institutions_by_type=dict(__import__('collections').Counter(g['kind'] for g in u.get('groups',{}).values())))
     for r in db.execute("SELECT response FROM attempts WHERE tick=? AND status='accepted'",(tick,)):
         usage = archive.unpack(r[0]).get('usage',{})
         row['accepted_tokens'] += (usage.get('prompt_tokens') or 0)+(usage.get('completion_tokens') or 0)

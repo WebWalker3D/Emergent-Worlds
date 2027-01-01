@@ -757,7 +757,7 @@ async function societyPage(token,id){
 function civicExtras(c,w,people,link){
  const label=k=>esc(publicName(k,w))
  const f=w.foreign
- const foreign=f?civicPanel('International relations · '+esc(f.name),['Contacts: '+esc(f.contacts.join(', ')),'Allies: '+esc(f.allies.join(', ')),'Embargoes: '+esc(f.blocked.join(', ')),...f.reports.map(esc)]):''
+ const foreign=f?civicPanel('International relations · '+esc(f.name),['Contacts: '+esc(f.contacts.join(', ')),'Allies: '+esc(f.allies.join(', ')),'Embargoes: '+esc(f.blocked.join(', ')),...Object.entries(f.market||{}).map(([name,o])=>'T'+o.at+' · proposed barter with '+esc(name)+' · send 4 '+esc(o.send)),...f.reports.map(esc)]):''
  const listings=Object.values(c.orders).map(o=>link(o.owner)+' · '+label(o.town)+' · '+esc(o.kind)+' · '+o.price+' coins · until T'+o.expires)
  const shops=Object.entries(c.shops).map(([id,s])=>esc(s.name)+' · '+label(s.town)+' · '+link(id)+' · '+s.shifts+' shifts · '+s.wage+' coin payroll')
  const debts=Object.entries(c.loans).map(([id,l])=>link(id)+' owes '+l.due_amount+' to '+(l.owner?link(l.owner):'treasury')+' by T'+l.due)

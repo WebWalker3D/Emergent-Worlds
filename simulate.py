@@ -101,7 +101,11 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
         text.append('Keep every field very brief. Use empty strings for unchanged beliefs and goals.')
     fields = {'action': {'type': 'string', 'enum': keys}}
     priced = {'ask', 'bid', 'hire'}.intersection(keys)
+    if 'organize' in choices:
+        text.append('For organize, speech is the cooperative name only, up to 36 characters. The listed purpose is fixed.')
     if priced:
+        if priced.intersection({'bid','hire'}):
+            text.append(f"Bids and wages reserve cash immediately. You can fund up to {min(p['coins'],5)} coins.")
         fields['price'] = {'type': 'string', 'enum': ['', '1', '2', '3', '4', '5']}
         text.append('price: for '+', '.join(sorted(priced))+' choose one digit 1–5 in coins. Otherwise use "".')
     if employment and 'tend' in choices:
@@ -113,6 +117,8 @@ def prepare(world, people, p, memories, attempt, public_gifts="", employment=Tru
                    for key, limit in [('reason', 175), ('speech', 115), ('belief', 135), ('motivation', 135)]})
     schema = {'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False}
     messages = [{'role':'system','content':naming.display(world, SYSTEM_ES if RESIDENT_LANGUAGE == 'es' else SYSTEM)}, {'role':'user','content':'\n'.join(text)}]
+    if 'foreign' in world:
+        messages[0]['content'] += ' Country: '+world['foreign']['name']+'.'
     if 'community' in world:
         system = messages[0]['content']
         if RESIDENT_LANGUAGE == 'es':

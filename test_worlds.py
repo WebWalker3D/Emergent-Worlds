@@ -56,3 +56,39 @@ class Borders(unittest.TestCase):
             w=archive.latest(db)
             self.assertEqual(w['tick'],7)
             self.assertTrue(w['foreign']['contacts'])
+
+    def test_scheduled_barter_is_voluntary_and_conserves_cargo(self):
+        states = {}
+        for name,other in [('A','B'),('B','A')]:
+            w,people = lab.scenario({'wood':50,'stone':50},1)
+            diplomacy.register(w,name,[other])
+            w['foreign']['contacts'].append(other)
+            w["community"] = {"councils":{}}
+            w["civ"] = {"known":{}}
+            states[name] = w
+        p = people[0]
+        p["town"] = "Alderfall"
+        p['energy']=100
+        out = {}
+        diplomacy.options(states['A'],people,p,out,{})
+        diplomacy.act(states['A'],{},p,'quote_trade',out['quote_trade'][1],'',{},[],[])
+        for w in states.values():
+            self.assertEqual(w['wood'],50)
+            w['tick']=2
+        diplomacy.receive(states['B'],diplomacy.route(states)['B'],[])
+        states = lab.json.loads(lab.json.dumps(states))
+        for w in states.values():
+            w['foreign']['dispatches']=[]
+            w['tick']=3
+            urgent={}
+            diplomacy.options(w,people,p,{},urgent)
+            diplomacy.act(w,{},p,'meet_trade',urgent['meet_trade'][1],'',{},[],[])
+            w['tick']=4
+            diplomacy.finish(w,people,{},[])
+            self.assertFalse(w['foreign']['market'])
+        inbox=diplomacy.route(states)
+        for name,w in states.items():
+            w['tick']=5
+            diplomacy.receive(w,inbox[name],[])
+        self.assertEqual((states['A']['wood'],states['A']['stone']),(46,54))
+        self.assertEqual((states['B']['wood'],states['B']['stone']),(54,46))

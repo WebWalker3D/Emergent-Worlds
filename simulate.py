@@ -302,14 +302,25 @@ def lock_file(path):
     return lock
 
 
-def main():
+def main(resume_only=False):
     lock = lock_file(store.DB.with_suffix('.lock'))
+    if resume_only:
+        # A server with a missing mount or wrong working directory must fail closed.
+        from contextlib import closing
+        with closing(store.connect(True)) as prior:
+            if not prior.execute("SELECT 1 FROM worlds WHERE tick=0").fetchone():
+                raise RuntimeError("Missing founding frame")
     db = store.connect()
     store.initialize(db, lambda: society.genesis(great_people=True, ruleset=2))
     remaining = RUN_TURNS
     delay = 5
     with futures.ThreadPoolExecutor(PARALLEL) as pool:
         while True:
+            if resume_only and store.DB.with_suffix('.drain').exists():
+                with db:
+                    heartbeat(db, 'Paused · drained')
+                time.sleep(1)
+                continue
             if shutil.disk_usage(store.DB.parent).free < 2_000_000_000:
                 with db:
                     heartbeat(db, 'Paused · low disk space')
@@ -339,6 +350,7 @@ def main():
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--resume-only', action='store_true', help='Require an existing archive and honor its .drain file')
     parser.add_argument('--society', action='store_true', help='Enable civic rules permanently on settlement')
     parser.add_argument('--turns', type=int, help='Stop after this many settled turns')
     parser.add_argument('--seed', type=int, help='Seed resident requests')
@@ -348,4 +360,4 @@ if __name__ == '__main__':
     COMMUNITY = args.society
     RUN_TURNS = args.turns or 0
     RUN_SEED = args.seed
-    main()
+    main(args.resume_only)

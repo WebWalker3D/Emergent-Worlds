@@ -337,4 +337,15 @@ def main():
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--society', action='store_true', help='Enable civic rules permanently on settlement')
+    parser.add_argument('--turns', type=int, help='Stop after this many settled turns')
+    parser.add_argument('--seed', type=int, help='Seed resident requests')
+    args = parser.parse_args()
+    if args.turns is not None and args.turns < 1:
+        parser.error('--turns must be positive')
+    COMMUNITY = args.society
+    RUN_TURNS = args.turns or 0
+    RUN_SEED = args.seed
     main()

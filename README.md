@@ -1,6 +1,6 @@
 # Emergent Worlds
 
-> **Development branch** · [Server trial and rollback](SERVER_HANDOFF.md) · [Implemented features and limits](IMPLEMENTATION_STATUS.md) · [Roadmap](ROADMAP.md)
+> [**Live deployment**](DEPLOYMENT.md) · [Server trial and rollback](SERVER_HANDOFF.md) · [Implemented features and limits](IMPLEMENTATION_STATUS.md) · [Roadmap](ROADMAP.md)
 >
 > Start a separate world with `python3 go.py --society --data ~/civic-world`. Civic rules persist in that save after the first settlement. The release downloads below follow the stable branch.
 
@@ -24,6 +24,10 @@ Follow [Otto Ha’s first three seasons](https://civ.kairo.icu/residents/5/) and
 
 **Come back later.** Closing the browser leaves the world running. Open Go again to return to it. Press **Ctrl+C** in the Go window to stop. The next launch resumes the same world, including accepted choices in an unfinished turn. The observer is read-only and available only on your computer by default.
 
+## Control simulation speed
+
+In the updated source build, open the private **Gifts** shortcut. Select **Full** for normal throughput, **Half** for 50%, **Quarter** for 25% or **Pause** to hold the current turn. The worker spaces new requests using measured throughput. Timing varies with model load. Active requests finish during a pause and their choices stay saved. Choose a running speed to resume. The public header shows the setting. Only the authenticated owner panel can change it.
+
 ## Give a gift
 
 After the world opens, double-click **Gifts** beside Go. Windows calls it **Gifts.cmd** and macOS calls it **Gifts.command**. Only the owner panel can queue a grant. The regular observer stays read-only.
@@ -43,6 +47,8 @@ Go creates a private **Gifts.html** shortcut in your data folder while it is run
 | View | What you can follow |
 | --- | --- |
 | **World** | Watch residents move around town. Follow the food supply, timber, stone, treasury, weather and public works. Zoom out to the region to see surveys, housing and migration. |
+| **Society** | Follow organizations, contracts, markets, councils, freight and publications after activation. |
+| **Archive** | Play back turns, share a historical link, follow residents and compare recent statistics. |
 | **Live** | See the actual model responses arrive as text. The counters distinguish people waiting, generating and finished. Select a resident to see the request behind a choice. |
 | **Residents** | Each resident has a permanent page for health, meals, family, beliefs, motivations, relationships, tools, skills, memories and personal history. Filter for **Great people** to follow residents with an enduring drive. The memorial keeps the records of those who die. Search by a current or former name. |
 | **Decision log** | Inspect the prompt, memories recalled, available actions, raw response, validation attempts and stated reason. Compare the person's before and after snapshots, direct effects, other interactions and net changes for the turn. |

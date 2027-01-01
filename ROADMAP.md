@@ -1,6 +1,6 @@
 # Emergent Worlds development roadmap
 
-The production branch stays independent. Launch a separate save with
+The [live deployment](DEPLOYMENT.md) uses civic rules. Launch a separate save with
 `python3 go.py --society --data ~/civic-world`. Activation happens after settlement.
 Once activated the rules travel with the save, including across restarts.
 Use the same code version for a running experiment. See IMPLEMENTATION_STATUS.md

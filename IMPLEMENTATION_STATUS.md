@@ -2,7 +2,7 @@
 
 ## Civic rules
 
-Opt in with --society. Active adults get up to five rotating extra choices plus
+Opt in with --society. Active adults get rotating community and specialist choices plus
 time-sensitive responses. Cooperative names and notices use speech. Commitments
 can be declined or withdrawn. A paid offer holds one coin until actual work,
 withdrawal or expiry. The Society tab reads the same historical state as settlement.
@@ -16,7 +16,7 @@ lend, repay or declare insolvency. No automatic purchase or compelled repayment.
 
 ## Districts
 
-Residents reserve supplies, dispatch freight, build roads and stations, repair
+Town jobs route excess output into local stores while protecting inbound cargo space. Residents can generate power or smelt with town inputs, reserve supplies, dispatch freight, build roads and stations, repair
 buildings, replant forests and charge backup substations. Local rations precede
 the common pantry. Regional freight is a parallel reserve system, not a replacement
 for all shared industrial inputs. Trains move cargo between equipped towns.
@@ -75,7 +75,7 @@ as external inputs. Keep linked folders together. Standalone Go cannot advance
 a linked save. Progress stops when a country loses its last resident.
 
 Expeditions enable diplomatic messages, aid, reciprocal wood/stone barter,
-theory sharing, alliances and embargoes. Unmatched offers return the next
+theory sharing, alliances and embargoes. New linked saves support advance barter invitations. Each side still chooses whether to send goods on the agreed shift. Unmatched offers return the next
 shift. Incoming cargo above capacity is reported lost. The countries have
 separate names, governments, populations and technology but the same underlying
 geography. There is no international relocation or shared electoral federation.

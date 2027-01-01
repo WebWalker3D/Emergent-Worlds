@@ -388,3 +388,7 @@ header nav{min-width:0;overflow-x:auto}
 
 header .status{flex-shrink:0;white-space:nowrap}
 @media(max-width:550px){header #readonly{display:none}}
+.topics{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 18px}
+.topics a{background:#152b36;border:1px solid #335260;border-radius:6px;padding:9px 12px;font-size:14px}
+.topics a:hover,.topics a:focus-visible,.topics a.gold{border-color:#ffda86;color:#ffda86}
+.civicGrid p{overflow-wrap:anywhere}

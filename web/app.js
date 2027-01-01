@@ -29,7 +29,7 @@ const spanishLabels = {
  Memorial:'Memorial', 'All actions':'Todas las acciones', 'Available actions':'Acciones disponibles'
 }
 const tr = key => state?.language==='es' && Object.hasOwn(spanishLabels,key) ? spanishLabels[key] : key
-const actionText = key => (state?.language==='es'&&spanishActions[key]) || actions[key] || String(key).replace(/^[hwuxjf]_/, '').replaceAll('_',' ')
+const actionText = key => (state?.language==='es'&&spanishActions[key]) || actions[key] || String(key).replace(/^[hwuxjft]_/, '').replaceAll('_',' ')
 const modelLabel = () => state?.model ? esc(state.model)+' · '+esc(state.backend||'llama.cpp') : ''
 const tag = a => `<span class="tag ${esc(a)}">${esc(actionText(a))}</span>`
 const greatTag = p => p.great?`<span class="tag greatPerson">${esc(p.great.title)}</span>`:''
@@ -451,14 +451,14 @@ function household(p){
  const rows=[]
  if(p.garden)rows.push('Garden · '+(p.garden.grown?'ready to harvest':'needs tending')+' by T'+p.garden.until)
  if(p.houseplant)rows.push('Houseplant · water by T'+p.houseplant.until)
- if(p.animal)rows.push((p.animal.species==='horse'?'Work horse':'Pet dog')+' · feed by T'+p.animal.until)
+ if(p.animal)rows.push(esc(p.animal.name||p.animal.species)+' · feed by T'+p.animal.until+(p.animal.age==null?'':'<br>'+p.animal.age+' shifts · health '+p.animal.health+' · bond '+(p.animal.bond||0)))
  return rows.join('<br>')
 }
 function profile(p){
  const ties=Object.entries(p.relationships||{}).sort((a,b)=>b[1]-a[1])
  return `<div class="card bio pad ${p.died!=null?'memorial':''}">${avatar(p,80)}<h1>${esc(p.name)}</h1><p>${esc(p.trait)} ${esc(p.role.toLowerCase())} · Age ${p.age}</p><small>${icon('pin',15)} ${label(p.place)} · ${label(p.town||'Alderfall')}</small>
   <a class="more" href="${registryLink('person:'+p.id)}">${p.former_names?.length?'Previously '+esc(p.former_names.join(', ')):'Name history'} ↗</a>
-  ${healthProfile(p)}
+  ${healthProfile(p)}${personalLinks(p)}
   ${household(p)?'<h3>Plants & animals</h3><p>'+household(p)+'</p>':''}
   ${p.guardian?'<p>Guardian · '+link(p.guardian)+'</p>':''}
   ${p.mentor?'<p>Mentor · '+link(p.mentor)+'</p>':''}
@@ -761,6 +761,7 @@ async function societyPage(token,id){
  main.innerHTML='<div class="title"><h1>'+tr('Society')+'</h1><a class="gold" href="#history/'+w.tick+'">Turn '+fmt(w.tick)+' ↗</a></div>'+
   '<p class="guide">Register opened T'+c.since+' · '+Object.keys(c.towns).length+' towns · '+c.outages.reduce((n,v)=>n+v,0)+' blackouts in '+c.outages.length+' shifts · '+(historical?'<a class="gold" href="#society">Return to live ↗</a>':'<a class="gold" href="#world/region">Freight map ↗</a>')+'</p>'+
   (w.agency?'<p class="guide">Resident-led activities · since T'+w.agency.since+' · A menu change uses no shift. Private reflections are withheld.</p>':'')+
+  (w.agency?.version>=2?directoryLinks(historical?w.tick:null):'')+
   '<div class="civicGrid">'+civicPanel('Noticeboard · resident claims',posts)+civicPanel('Cooperatives',groups)+
   civicPanel('Open agreements',contracts)+civicPanel('Recent outcomes',c.recent.slice().reverse().map(pact))+
   civicPanel('Reputation',scores)+civicExtras(c,w,frame.people,link)+'</div>'
@@ -788,10 +789,92 @@ function civicExtras(c,w,people,link){
  const resolutions=c.resolutions.map(r=>esc(r.group)+' · '+esc(r.key)+' → '+esc(r.value)+' · '+(r.passed?'passed':'rejected'))
  const elections=(c.elections||[]).slice().reverse().map(e=>'T'+e.tick+' · '+label(e.town)+' · '+(e.winner?link(e.winner):'No winner')+' · '+Object.keys(e.ballots).length+' ballots')
  const votes=c.votes.slice().reverse().map(v=>'T'+v.end+' · '+label(v.town)+' · '+esc(v.policy)+' → '+v.value+' · '+(v.passed?'passed':'rejected'))
- const nature=c.wildlife?civicPanel('Wildlife',Object.entries(c.wildlife).map(([town,a])=>'<b>'+label(town)+'</b> · '+a.hare+' hares · '+a.dog+' dogs · '+a.horse+' horses'))+
+ const nature=c.wildlife?civicPanel('Wildlife',Object.entries(c.wildlife).map(([town,a])=>'<b>'+label(town)+'</b> · '+a.hare+' hares · '+a.dog+' dogs · '+a.horse+' horses · '+(a.goat||0)+' goats'))+
   civicPanel('Gardens, pets & work animals',people.filter(p=>household(p)).map(p=>link(p.id)+'<br>'+household(p))):''
  return foreign+nature+civicPanel('Elections',elections)+civicPanel('Legislation',votes)+civicPanel('Member resolutions',resolutions)+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+legal+civicPanel('Open claims',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
+}
+
+const sections={press:'Newspapers',arts:'Arts & music',education:'Education',legacy:'History & museums',communications:'Digital & postal',clubs:'Clubs',faith:'Belief communities',politics:'Politics',finance:'Finance',events:'Events',homes:'Homes & possessions',care:'Care & habitat',law:'Justice',travel:'Transport',abroad:'Foreign relations'}
+const routeTo=(key,t,id='')=>'#directory/'+key+'/'+(t||'live')+(id?'/'+encodeURIComponent(id):'')
+function directoryLinks(t,selected=''){
+ return '<div class="topics">'+Object.entries(sections).map(([k,name])=>'<a class="'+(selected===k?'gold':'')+'" href="'+routeTo(k,t)+'">'+name+'</a>').join('')+'</div>'
+}
+function personalLinks(p){
+ const list=[]
+ if(p.partner)list.push(esc(p.union_status)+' · '+link(p.partner))
+ if(p.adoptive_parent)list.push('Adoptive parent · '+link(p.adoptive_parent))
+ for(const [key,name] of [['friends','Friends'],['best','Best friends'],['adopted_children','Adopted children']]){
+  if(p[key]?.length)list.push(name+' · '+p[key].map(link).join(', '))
+ }
+ for(const [d,id] of Object.entries(p.affiliations||{})){
+  const g=state.world.agency?.unions?.groups?.[id]
+  if(g)list.push('<a class="gold" href="'+routeTo(d,null,id)+'">'+esc(g.name)+'</a>')
+ }
+ if(p.house)list.push('<a class="gold" href="'+routeTo('homes',null,p.house)+'">Home · '+esc(p.house)+'</a>')
+ if(p.practice)list.push('Practice · '+esc(p.practice))
+ if(p.techniques)list.push('Techniques · '+esc(Object.keys(p.techniques).join(', ')))
+ return list.length?'<h3>Community ties</h3><p>'+list.join('<br>')+'</p>':''
+}
+async function directoryPage(token,key,t){
+ const at=/^\d+$/.test(t)?+t:null
+ const filter=decodeURIComponent(route()[3]||'')
+ const frame=at===null?state:await fetchData('snapshot',{tick:at})
+ if(epoch!==token)return
+ const w=frame.world, a=w.agency||{}, u=a.unions||{}, h=a.households||{}, j=a.hearings||{}, r=a.transit||{}
+ const who=id=>!id?'Unowned':at===null?link(id):'<a class="gold" href="'+turnLink(id,at)+'">#'+Number(id)+'</a>'
+ const rows=[], group=(title,data)=>rows.push(civicPanel(title,data))
+ const entry=(id,title)=>'<a class="gold" href="'+routeTo(key,at,id)+'">'+esc(title)+' ↗</a>'
+ const match=id=>!filter||String(id)===filter
+ const title=sections[key]||'Directory'
+ const domain=key==='press'?'news':key
+ if(['arts','education','legacy','communications','news'].includes(domain)){
+  const catalog=Object.values(a.works?.catalog||{}).filter(b=>b.domain===domain&&match(b.id))
+  const card=b=>entry(b.id,b.title)+' · '+esc(b.kind)+'<br>'+who(b.author)+' · T'+b.tick+' · '+label(b.town,w)+'<br>'+esc(b.text)+(b.outlet?'<br>Via '+entry(b.outlet,b.outlet):'')+(b.review?'<br>Review · '+esc(b.review.text):'')
+  group('Venues & publishers',catalog.filter(b=>b.venue).map(card))
+  group(key==='press'?'Resident-authored articles':'Published works',catalog.filter(b=>!b.venue).map(card))
+  if(filter){
+   const data=await fetchData('snapshot',{tick:w.tick,work:filter,before:route()[4]})
+   if(epoch!==token)return
+   group('Publication history',data.rows.map(e=>'<a class="gold" href="'+turnLink(e.author,e.tick)+'">T'+e.tick+' · '+esc(e.kind)+'</a> · '+who(e.author)+'<br>'+esc(e.text)))
+   if(data.more)rows.push('<a class="more" href="'+routeTo(key,at,filter)+'/'+data.rows.at(-1).sequence+'">Older records</a>')
+  }
+ }else if(['clubs','faith','politics','finance'].includes(key)){
+  group('Institutions',Object.entries(u.groups||{}).filter(([id,g])=>g.domain===key&&match(id)).map(([id,g])=>entry(id,g.name)+' · '+esc(g.kind)+' · '+label(g.town,w)+'<br>Founded T'+g.since+' by '+who(g.founder)+'<br>'+esc(g.purpose)+'<br>'+esc(g.rules)+'<br>Leader · '+who(g.leader)+'<br>'+g.coins+' coins · '+g.food+' rations<br>'+g.members.map(who).join(', ')))
+  group('Activity',(u.recent||[]).slice().reverse().filter(e=>filter?e.group===filter:u.groups?.[e.group]?.domain===key).map(e=>'T'+e.tick+' · '+who(e.actor)+'<br>'+esc(e.detail)))
+  if(key==='politics'){
+   group('Referendums',Object.entries(u.polls||{}).map(([name,b])=>label(name,w)+' · '+esc(b.policy)+' · T'+b.end+'<br>'+esc(b.statement)))
+   group('Town decisions',Object.entries(u.laws||{}).map(([name,b])=>label(name,w)+' · '+Object.entries(b.adopted||{}).map(([k,tick])=>esc(k)+' '+esc(b[k])+' T'+tick).join(' · ')))
+  }
+ }else if(key==='events'){
+  group('Gatherings',Object.values(u.meetings||{}).map(m=>esc(m.name)+' · T'+m.start+'–'+m.end+'<br>'+label(m.town,w)+' · '+who(m.host)+'<br>'+m.attendees.length+' participants · '+m.spectators.length+' spectators'))
+  group('Recorded events',(u.recent||[]).filter(e=>e.meeting).map(e=>'T'+e.tick+' · '+esc(e.detail)))
+ }else if(key==='homes'){
+  group('Homes',Object.entries(h.homes||{}).filter(([id])=>match(id)).map(([id,b])=>entry(id,b.plot)+' · '+label(b.town,w)+'<br>Title · '+who(b.owner)+' · '+b.condition+'%<br>'+b.occupants.map(who).join(', ')+'<br>'+esc(b.features?.join(', '))))
+  group('Collections',Object.values(h.items||{}).map(b=>esc(b.name)+' · '+who(b.owner)+'<br>Created by '+who(b.creator)+' · T'+b.created))
+  group('Shared history',(h.stories||[]).slice().reverse().map(e=>'T'+e.tick+' · '+esc(e.detail)))
+ }else if(key==='care'){
+  group('Practitioners',frame.people.filter(p=>p.practice).map(p=>who(p.id)+' · '+esc(p.practice)+' · '+label(p.town,w)))
+  group('Public facilities',Object.entries(a.services||{}).flatMap(([name,x])=>Object.entries(x.built||{}).map(([k,b])=>label(name,w)+' · '+esc(k)+' · '+who(b.builder)+' · T'+b.tick)))
+  group('Environment',Object.entries(a.services||{}).map(([name,x])=>label(name,w)+' · water '+(x.water||0)+' · waste '+(x.waste||0)+' · fire '+(x.fire||0)))
+  group('Animals',frame.people.filter(p=>p.animal&&match(p.animal.id)).map(p=>entry(p.animal.id,p.animal.name||p.animal.species)+' · '+who(p.id)+'<br>'+household(p)))
+ }else if(key==='law'){
+  group('Conduct codes',Object.entries(j.codes||{}).map(([name,c])=>label(name,w)+' · T'+c.adopted+'<br>'+esc(c.text)))
+  group('Allegations & rulings',[...Object.values(j.cases||{}),...(j.closed||[])].map(c=>label(c.town,w)+' · '+esc(c.charge)+' · '+esc(c.outcome||c.stage)+'<br>'+who(c.reporter)+' → '+who(c.actor)+'<br>'+esc(c.claim)+'<br>'+esc(c.defense)))
+ }else if(key==='travel'){
+  const leg=b=>who(b.pid)+' · '+esc(b.mode)+' · '+esc(b.status)+'<br>'+label(b.origin,w)+' → '+label(b.dest,w)+' · T'+b.arrival+' · '+b.fare+' coins'
+  group('Journeys',Object.values(r.passengers||{}).map(leg))
+  group('Arrivals',(r.recent||[]).slice().reverse().map(leg))
+  group('Passenger lines',Object.values(r.lines||{}).map(b=>label(b.origin,w)+' ↔ '+label(b.dest,w)+' · '+who(b.owner)+' · '+b.condition+'%'))
+  group('Ports',Object.entries(r.ports||{}).map(([town,b])=>label(town,w)+' · '+who(b.owner)+' · '+b.condition+'%'))
+ }else if(key==='abroad'){
+  group('Foreign missions',Object.entries(w.foreign?.relations||{}).map(([country,b])=>esc(country)+' · '+esc(b.status||'independent')+' · '+esc(b.language)+(b.dispute?'<br>Dispute pending':'')))
+ }
+ const live=routeTo(key,null,filter)
+ main.innerHTML='<div class="title"><h1>'+esc(title)+'</h1><a class="gold" href="#society'+(at===null?'':'/'+at)+'">Society ↗</a></div>'+
+  '<div class="topics"><a href="'+routeTo(key,w.tick,filter)+'">T'+w.tick+' · permalink</a>'+(w.tick?'<a href="'+routeTo(key,w.tick-1,filter)+'">← Previous</a>':'')+(at!==null?'<a href="'+live+'">Live ↗</a>':'')+
+  (filter?'<a href="'+routeTo(key,at)+'">Show all</a>':'')+'</div>'+directoryLinks(at,key)+
+  (a.version>=2?'<div class="civicGrid">'+rows.join('')+'</div>':'<p class="pad">The register was not active on this turn.</p>')
 }
 
 async function render(){
@@ -799,6 +882,7 @@ async function render(){
  const token=++epoch, [view,id,t]=route()
  try{
   if(view==='history')await historyPage(token,id)
+  else if(view==='directory')await directoryPage(token,id,t)
   else if(view==='society')await societyPage(token,id)
   else if(view==='people')directory()
   else if(view==='live')livePage()
@@ -951,6 +1035,7 @@ async function poll(){
    const [view,id,t]=route()
    const advanced=state.world.tick!==last.world.tick
    if(view==='world')dashboard()
+   else if(view==='directory'&&advanced&&t==='live')await directoryPage(epoch,id,t)
    else if(view==='society'&&advanced&&!id)await societyPage(epoch)
    else if(view==='live')livePage()
    else if(view==='resident') {

@@ -284,7 +284,7 @@ class Pacer:
                           coalesce(0.7*seconds_per_call + 0.3*?, ?) WHERE id=1""",(unit,unit))
 
 
-def turn(db, pool, incoming=None):
+def turn(db, pool, incoming=None, link=None):
     world = store.latest(db)
     if 'foreign' in world and incoming is None:
         raise RuntimeError('Linked archive. Continue with worlds.py to preserve incoming dispatches.')
@@ -382,7 +382,7 @@ def turn(db, pool, incoming=None):
     audit = {}
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
-        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True, version=agency.VERSION)
+        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming, justice=True, version=agency.VERSION, link=link)
     assert world['tick'] == tick
     # Even with every decision accepted, Pause holds the boundary. A restart
     # reconstructs the same settlement from those accepted calls.

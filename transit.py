@@ -85,7 +85,7 @@ def restrict(w,p,out):
         def present(a,target):
             if a=='seek':
                 target = target[0]
-            return a not in ('talk','seek','trade','share','steal','pickpocket','call') or str(target) not in manifest
+            return a not in ('talk','seek','trade','share','steal','pickpocket','call','h_accept','h_give_item','h_meal','h_game','h_wager','h_visit_home','h_room','h_lease','x_treat') or str(target) not in manifest
         return {k:v for k,v in out.items() if present(k,v[1])}
     keep = {'rest'}
     if leg['status']=='visiting':

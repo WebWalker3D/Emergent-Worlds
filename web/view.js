@@ -200,7 +200,7 @@
     // Diagrammed routes are based on the recorded manifest. Use the same
     // world coordinates as the atlas so overlays track pan, zoom and replay.
     freight(vx, vy, still) {
-      const orders = this.world.community?.freight
+      const orders = (this.world.community?.freight||[]).concat(Object.values(this.world.agency?.transit?.passengers||{}).filter(x=>x.status==='aboard'))
       if (!orders?.length) return
       const ctx = this.context, names = Object.keys(this.world.lands).filter(n => n !== 'Orbit')
       const site = name => {

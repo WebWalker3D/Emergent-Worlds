@@ -6,8 +6,10 @@ import ecology
 
 import households, unions, works, wellbeing, hearings
 
-VERSION = 2
-MODULES = {2:(households,unions,works,wellbeing,hearings)}
+import transit, foreign
+
+VERSION = 3
+MODULES = {2:(households,unions,works,wellbeing,hearings,transit),3:(foreign,)}
 LEGACY = {'commerce':civic.commerce,'community':civic.associations,'government':civic.council,
           'infrastructure':civic.districts,'international':civic.diplomacy,'culture':civic.culture}
 GOALS = ('goal','ambition','aspiration','project')
@@ -30,6 +32,8 @@ def domains(w,p):
         if 'foreign' not in w:
             names.remove('international')
     for module in modules(w):
+        if module is foreign and 'foreign' not in w:
+            continue
         names.extend(d for d in module.DOMAINS if p['age']>=18 or d=='family')
     return names
 
@@ -128,7 +132,7 @@ def private(p):
 
 
 def handles(a):
-    return a.startswith(('self_','drop_','done_','note_','h_','w_','u_','x_','j_','f_'))
+    return a.startswith(('self_','drop_','done_','note_','h_','w_','u_','x_','j_','f_','t_'))
 
 
 def act(w,by_id,p,a,target,d,messages,events,links):

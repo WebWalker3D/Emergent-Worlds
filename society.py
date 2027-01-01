@@ -247,6 +247,8 @@ def _choices(w, people, p):
         civic.culture.options(w, people, p, {}, result)
     if "agency" in w:
         result = agency.menu(w,people,p,result)
+        if w["agency"]["version"]>=2:
+            result=agency.transit.restrict(w,p,result)
         if p.get("childless"):
             result.pop("raise",None)
             result.pop("adopt_ward",None)
@@ -517,7 +519,7 @@ def _ledger(w, p, partner):
 
 
 def resolve(world, people, decisions, audit=None, enable=False, registry=False, expansion=False,
-            survival=False, employment=False, community=False, incoming=None, justice=False, version=0):
+            survival=False, employment=False, community=False, incoming=None, justice=False, version=0, link=None):
     """Apply exactly one complete turn, returning effects, public events, links.
 
     Input must contain an allowed action for every resident. This preflight
@@ -757,5 +759,8 @@ def resolve(world, people, decisions, audit=None, enable=False, registry=False, 
     if 'foreign' in w:
         civic.diplomacy.receive(w,incoming or [],events)
     agency.finish(w,people,messages,events,version)
+    if link and 'foreign' not in w:
+        civic.diplomacy.register(w,link['name'],link['neighbors'])
+        w['foreign'].update(language=link['language'],linked=w['tick'])
     effects = {pid: " ".join(parts) for pid, parts in messages.items()}
     return effects, events, links

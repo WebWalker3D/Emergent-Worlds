@@ -64,6 +64,7 @@ def verify(db, start=1, backfill=False):
             registry='names' in expected, expansion='lands' in expected, survival=activating,
             employment='employment' in expected, community=expected.get('community',{}).get('version',0),
             version=expected.get('agency',{}).get('version',0),
+            link=expected.get('foreign') if expected.get('foreign',{}).get('linked')==tick else None,
             justice='justice' in expected.get('community',{}),
             incoming=expected.get('foreign',{}).get('inbox'))
         receipts = gifts.replay(db, prior, people, events)

@@ -1,0 +1,4 @@
+{
+  "Alderfall": {"language": "en", "model": "qwen3.5:4b", "scenario": {"population": 20, "wood": 180, "stone": 20}},
+  "Sierra": {"language": "es", "model": "qwen3.5:4b", "scenario": {"population": 20, "wood": 20, "stone": 180, "randomize_traits": true}}
+}

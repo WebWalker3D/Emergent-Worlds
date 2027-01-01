@@ -744,6 +744,8 @@ function societyPage(){
   civicPanel('Reputation',scores)+civicExtras(c)+'</div>'
 }
 function civicExtras(c){
+ const f=state.world.foreign
+ const foreign=f?civicPanel('International relations · '+f.name,['Contacts: '+esc(f.contacts.join(', ')),'Allies: '+esc(f.allies.join(', ')),'Embargoes: '+esc(f.blocked.join(', ')),...f.reports.map(esc)]):''
  const listings=Object.values(c.orders).map(o=>link(o.owner)+' · '+label(o.town)+' · '+esc(o.kind)+' · '+o.price+' coins · until T'+o.expires)
  const shops=Object.entries(c.shops).map(([id,s])=>esc(s.name)+' · '+label(s.town)+' · '+link(id)+' · '+s.shifts+' shifts · '+s.wage+' coin payroll')
  const debts=Object.entries(c.loans).map(([id,l])=>link(id)+' owes '+l.due_amount+' to '+(l.owner?link(l.owner):'treasury')+' by T'+l.due)
@@ -754,7 +756,7 @@ function civicExtras(c){
  const deals=Object.values(c.treaties).map(d=>label(d.origin)+' ↔ '+label(d.partner)+(d.active?' · active':' · proposed'))
  const library=Object.values(c.library).map(b=>'<b>'+esc(b.kind)+'</b> by '+link(b.author)+' · T'+b.tick+' · '+b.readers+' readers<br>'+esc(b.text))
  const customs=Object.values(c.customs).map(b=>esc(b.name)+' · '+link(b.founder)+' · '+b.followers.length+' participants')
- return civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
+ return foreign+civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
 }
 

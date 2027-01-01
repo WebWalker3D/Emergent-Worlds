@@ -62,3 +62,20 @@ A plan may use source and tick instead of scenarios. Already active civic rules
 persist on every fork. For a control use an earlier snapshot. Fresh scenarios
 support population (2–100), food, wood, stone, treasury, randomize_traits and
 growth (bed-limited expansion up to 300). Each run uses a separate model cache.
+
+## Linked civilizations
+
+`python3 worlds.py cluster --init worlds.example.json` creates separate saves.
+`python3 worlds.py cluster --turns 12 --verify` advances all countries via Ollama.
+Restart the latter command to continue. A step delivers dispatches from the
+previous boundary only. On interruption the lagging countries complete the
+boundary before others advance. Cross-check messages with
+`python3 worlds.py cluster --verify`. An individual verify.py run treats imports
+as external inputs. Keep linked folders together. Standalone Go cannot advance
+a linked save. Progress stops when a country loses its last resident.
+
+Expeditions enable diplomatic messages, aid, reciprocal wood/stone barter,
+theory sharing, alliances and embargoes. Unmatched offers return the next
+shift. Incoming cargo above capacity is reported lost. The countries have
+separate names, governments, populations and technology but the same underlying
+geography. There is no international relocation or shared electoral federation.

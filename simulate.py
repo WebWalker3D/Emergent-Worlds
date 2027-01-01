@@ -179,8 +179,10 @@ def broadcast(db, tick, active, choices, total=100):
     db.execute('INSERT OR REPLACE INTO broadcast VALUES(1,?)', (store.pack(payload),))
 
 
-def turn(db, pool):
+def turn(db, pool, incoming=None):
     world = store.latest(db)
+    if 'foreign' in world and incoming is None:
+        raise RuntimeError('Linked archive. Continue with worlds.py to preserve incoming dispatches.')
     people = store.residents(db, world['tick'])
     tick = world['tick'] + 1
     if not people:
@@ -249,7 +251,7 @@ def turn(db, pool):
     audit = {}
     effects, events, links = society.resolve(
         world, people, {i: d for i, (_, d) in choices.items()}, audit,
-        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY)
+        enable=True, registry=True, expansion=True, survival=activating, employment=employment, community=COMMUNITY, incoming=incoming)
     assert world['tick'] == tick
     with db:
         receipts = gifts.apply(db, world, people, events)

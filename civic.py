@@ -9,8 +9,9 @@ import commerce
 import districts
 import council
 import culture
+import diplomacy
 
-MODULES = (commerce, districts, council, culture)
+MODULES = (commerce, districts, council, culture, diplomacy)
 ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund', 'focus',
            'request', 'accept', 'refuse'}
 
@@ -125,7 +126,7 @@ def options(w, people, p, base):
         focused = {k:v for k,v in extra.items() if k in MODULES[field-1].ACTIONS}
         if focused:
             extra = focused
-    topic = (w['tick']+pid) % len(MODULES)
+    topic = (w['tick']+pid) % (len(MODULES) if 'foreign' in w else len(MODULES)-1)
     out['focus'] = ('See more '+MODULES[topic].__name__+' choices next shift',topic+1)
     # Sample rotating invitations, never remove an existing survival or work option.
     keys = sorted(set(out)-{'focus'})

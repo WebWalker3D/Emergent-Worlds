@@ -8,9 +8,10 @@ import random
 import commerce
 import districts
 import council
+import culture
 
-MODULES = (commerce, districts, council)
-ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund',
+MODULES = (commerce, districts, council, culture)
+ACTIONS = {'organize', 'enroll', 'resign', 'notice', 'pledge', 'withdraw', 'fund', 'focus',
            'request', 'accept', 'refuse'}
 
 
@@ -118,12 +119,20 @@ def options(w, people, p, base):
     extra = {}
     for module in MODULES:
         module.options(w, people, p, extra, urgent)
+    # A resident may deliberately focus next shift on one field.
+    field = p.get('focus')
+    if field:
+        focused = {k:v for k,v in extra.items() if k in MODULES[field-1].ACTIONS}
+        if focused:
+            extra = focused
+    topic = (w['tick']+pid) % len(MODULES)
+    out['focus'] = ('See more '+MODULES[topic].__name__+' choices next shift',topic+1)
     # Sample rotating invitations, never remove an existing survival or work option.
-    keys = sorted(out)
+    keys = sorted(set(out)-{'focus'})
     random.Random(313 * pid + w['tick']).shuffle(keys)
     others = sorted(extra)
     random.Random(827 * pid + w['tick']).shuffle(others)
-    return {**{k: out[k] for k in keys[:5]}, **{k: extra[k] for k in others[:3]}, **urgent}
+    return {'focus':out['focus'], **{k: out[k] for k in keys[:5]}, **{k: extra[k] for k in others[:3]}, **urgent}
 
 
 def refund(w, item):
@@ -142,6 +151,9 @@ def act(w, by_id, p, action, target, decision, messages, events, links):
     groups = c['groups']
     agreements = c['agreements']
     group = groups.get(p.get('guild'))
+    if action == 'focus':
+        p['focus'] = target
+        return 'Focused on '+MODULES[target-1].__name__+'.'
     if action == 'notice':
         if not speech:
             return 'Kept the notice blank.'
@@ -207,6 +219,8 @@ def record(w, p, action, before, result, messages):
     key = str(p['id'])
     contract = c['agreements'].get(key)
     tick = w['tick'] + 1
+    if action != 'focus':
+        p.pop('focus',None)
     if action in ('found', 'organize', 'raise', 'launch', 'apply', 'pledge', 'accept'):
         note(p, tick, result)
     if action == 'generate':

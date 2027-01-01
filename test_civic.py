@@ -145,3 +145,28 @@ class CouncilTests(unittest.TestCase):
         for _ in range(2):
             council.act(w,{2:people[1]},people[0],'compensate','1','',{},[],[])
         self.assertEqual([p['coins'] for p in people[:2]],[4,6])
+
+
+class CultureTests(unittest.TestCase):
+    def test_manual_and_apprenticeship(self):
+        import culture
+        w, people = world()
+        roster = {p['id']:p for p in people}
+        messages = {i:[] for i in roster}
+        people[0]['expertise'] = [0,5,0]
+        culture.act(w,roster,people[0],'publish','manual','Use the mill',messages,[],[])
+        culture.act(w,roster,people[1],'read_work','1','',messages,[],[])
+        self.assertEqual(people[1]['expertise'][1],1)
+        self.assertIn('Use the mill',civic.context(w,people[1]))
+        for _ in range(3):
+            culture.act(w,roster,people[1],'apprentice',1,'',messages,[],[])
+        self.assertEqual(people[1]['lessons'],3)
+
+    def test_child_choices(self):
+        w, people = world()
+        p = people[0]
+        p.update(age=10,vocation='Grower')
+        w['community']['guardians']['1'] = dict(adult=2,until=10)
+        opts = society.options(w,people,p)
+        self.assertIn('accept_guardian',opts)
+        self.assertNotIn('lend',opts)

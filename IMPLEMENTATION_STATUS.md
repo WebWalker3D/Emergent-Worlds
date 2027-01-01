@@ -27,3 +27,11 @@ Towns elect stewards and can redirect tax receipts, enable grid wages, protect
 woodlands or close freight borders by vote. Stewards negotiate bilateral freight
 access. Recorded theft can lead to a claim, mediation, restitution or pardon.
 These are municipalities inside one technological world.
+
+## Culture
+
+Writing permits letters and resident texts. Printing distributes texts across
+towns. Manuals, teaching, school bonuses, career qualification, traditions,
+guardianship and family memories can carry knowledge between residents.
+These are short works (100 characters). The library retains 60 titles and
+the calendar 16 customs. Focus is an optional shift spent selecting a field.

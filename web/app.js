@@ -452,6 +452,10 @@ function profile(p){
   ${p.town?`<h3>Equipment</h3><p>${p.tool?label(p.tool.name)+' · +'+p.tool.bonus+' · '+p.tool.durability+' uses left':'No tools'}</p><a class="more" href="${townLink(p.town)}">Town map ↗</a>`:''}
   <div class="personal">${[['Energy',p.energy],['Food',p.food],['Coins',p.coins]].map(([name,v])=>`<div><small>${tr(name)}</small><strong>${v}</strong></div>`).join('')}</div>
   ${p.expertise?`<h3>Expertise</h3><div class="changes">${p.expertise.map((n,i)=>`<div><span>${['Welfare','Industry','Knowledge'][i]}</span>${n}</div>`).join('')}</div>`:''}
+  ${p.parent||p.children?.length||p.guardian?'<h3>Family</h3><p>'+[p.parent?'Parent '+link(p.parent):'',p.guardian?'Guardian '+link(p.guardian):'',p.children?.length?'Children '+p.children.map(link).join(', '):''].filter(Boolean).join('<br>')+'</p>':''}
+  ${p.mentor?'<p>Mentor '+link(p.mentor)+'</p>':''}
+  ${p.career?'<p>'+esc(p.career)+' · '+p.experience+' shifts</p>':''}
+  ${p.milestones?.length?'<h3>Milestones</h3>'+p.milestones.map(m=>'<p><a class="gold" href="'+turnLink(p.id,m.tick)+'">T'+m.tick+'</a> '+esc(m.text)+'</p>').join(''):''}
   <h3>Belief</h3><p>${esc(p.belief)}</p><h3>Motivation</h3><p>${esc(p.motivation)}</p>
   ${p.great?`<div class="greatProfile"><h3>Great person</h3>${greatTag(p)}<p>${esc(p.great.drive)}</p><a class="gold" href="${turnLink(p.id,p.great.since)}">Emerged on turn ${fmt(p.great.since)} ↗</a></div>`:''}
   <h3>Relationships · ${ties.length}</h3><div class="ties">${ties.map(([id,v])=>`<div class="row">${avatar(person(id),24)}${link(id)}<b class="${v<0?'down':''}">${signed(v)}</b></div>`).join('')}</div>
@@ -672,7 +676,9 @@ function civicExtras(c){
  const laws=Object.entries(c.councils).map(([name,g])=>'<b>'+label(name)+'</b> · '+g.funds+' coins · '+(g.steward?link(g.steward):'vacant')+' · election T'+g.next+'<br>'+['autonomy','grid_pay','conservation','open_trade'].filter(k=>g[k]).join(', ')+(g.motion?'<br>Motion: '+esc(g.motion.policy)+' → '+g.motion.value+' until T'+g.motion.end:''))
  const claims=Object.values(c.cases).map(r=>'T'+r.tick+' · '+link(r.actor)+' → '+link(r.victim)+' · '+esc(r.stage))
  const deals=Object.values(c.treaties).map(d=>label(d.origin)+' ↔ '+label(d.partner)+(d.active?' · active':' · proposed'))
- return civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
+ const library=Object.values(c.library).map(b=>'<b>'+esc(b.kind)+'</b> by '+link(b.author)+' · T'+b.tick+' · '+b.readers+' readers<br>'+esc(b.text))
+ const customs=Object.values(c.customs).map(b=>esc(b.name)+' · '+link(b.founder)+' · '+b.followers.length+' participants')
+ return civicPanel('Resident publications',library)+civicPanel('Traditions',customs)+civicPanel('Councils',laws)+civicPanel('Restitution',claims)+civicPanel('Trade treaties',deals)+civicPanel('Town reserves & infrastructure',towns)+civicPanel('In transit',c.freight.map(freight))+civicPanel('Delivered',c.deliveries.slice().reverse().map(freight))+civicPanel('Orders · two rations or a loan',listings)+civicPanel('Businesses',shops)+civicPanel('Loans',debts)+
   civicPanel('Trades · price per pair',c.sales.slice().reverse().map(s=>'T'+s.tick+' · '+label(s.town)+' · '+link(s.maker)+' ↔ '+link(s.taker)+' · '+s.price+' coins'))
 }
 

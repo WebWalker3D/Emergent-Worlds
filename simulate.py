@@ -32,6 +32,9 @@ Return a JSON object. action: one available key. reason: one fresh first-person 
 def prepare(world, people, p, memories, attempt, public_gifts="", employment=True):
     if attempt >= 2:
         memories = memories[:1]
+    if 'community' in world:
+        # Keep recent observations and the remote memory within a smaller prompt.
+        memories = [dict(m, memory=m['memory'][:128]) for m in memories]
     choices = society.options(world, people, p)
     keys = list(choices)
     seed = random.randrange(2**31)

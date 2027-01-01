@@ -1,5 +1,9 @@
 # Emergent Worlds
 
+> **Development branch** · [Server trial and rollback](SERVER_HANDOFF.md) · [Implemented features and limits](IMPLEMENTATION_STATUS.md) · [Roadmap](ROADMAP.md)
+>
+> Start a separate world with `python3 go.py --society --data ~/civic-world`. Civic rules persist in that save after the first settlement. The release downloads below follow the stable branch.
+
 [**Watch Alderfall live**](https://civ.kairo.icu/live/) · [About the simulation](https://civ.kairo.icu/) · [Explore the original resident archive](https://civ.kairo.icu/residents/) · [How the AI works](https://civ.kairo.icu/how-it-works/)
 
 **Watch 100 people build a civilization, one decision at a time.** A grower can leave the orchard to finish a watermill. A neighbor can vote to share more of the harvest. A settler can choose a new name, move to another town or spend the rest of the season at home. Open any resident's page to follow what they knew, what they tried and what happened next.

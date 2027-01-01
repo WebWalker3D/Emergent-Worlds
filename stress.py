@@ -23,7 +23,7 @@ def run(turns, seed):
         for person in people:
             pid = person['id']
             available = society.options(world, people, person)
-            action = random.Random(1000 * shift + pid).choice(sorted(available))
+            action = random.Random((1000 * shift + pid) ^ seed).choice(sorted(available))
             # Keep the scenario running long enough to reach later technologies.
             if person['food'] < 2 and world['food'] < 200:
                 action = next((k for k in ('harvest', 'fish', 'forage', 'rest')
@@ -57,7 +57,7 @@ def run(turns, seed):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--turns', type=int, default=120)
-    parser.add_argument('--seed', type=int, default=429, help='Scenario seed')
+    parser.add_argument('--seed', type=int, default=0, help='Choice seed')
     args = parser.parse_args()
     if args.turns < 1:
         parser.error('--turns must be positive')
